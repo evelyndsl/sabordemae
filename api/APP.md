@@ -130,6 +130,7 @@ Tudo no horário de Brasília. `GET /funcionamento` (público) devolve `{ horari
 
 ## Pagamento via Pix: status e prazos
 - **Status do pedido com Pix:** `AGUARDANDO_PAGAMENTO` (inicial) → `PAGAMENTO_APROVADO` (o admin confirma após receber o comprovante) → `EM_PRODUCAO` → `EM_ROTA_ENTREGA` ou `PRONTO_RETIRADA` → `FINALIZADO`. Pedidos com dinheiro ou cartão seguem `AGUARDANDO` → `EM_PRODUCAO` → ... como antes. O admin pode voltar uma etapa.
+- **Pedido recebido:** pedidos **agendados** (data e horário escolhidos) pagos com dinheiro ou cartão passam sozinhos de `AGUARDANDO` para `PEDIDO_RECEBIDO` 1 minuto depois de feitos, e daí seguem para `EM_PRODUCAO`. Pedidos "assim que ficar pronto" e pedidos com Pix não têm esse status. A virada é aplicada quando o pedido é consultado (painel ou acompanhamento) e acontece uma única vez: se o admin voltar para `AGUARDANDO`, fica assim.
 - **Quando pagar (`instrucaoPix` na resposta do pedido):**
   - pedido para hoje (dia de Brasília) ou sem horário ("para quando ficar pronto"): pagar no ato do pedido (`imediato: true`);
   - pedido agendado para um dia seguinte: pagar com antecedência mínima em relação ao `horarioAgendado`: **2 horas até 100 unidades; 4 horas acima de 100** (`horasAntecedencia`, `pagarAte`). Se o limite já passou, vale "pagar agora". O prazo é gravado no pedido: mudar a configuração depois não altera pedidos antigos.

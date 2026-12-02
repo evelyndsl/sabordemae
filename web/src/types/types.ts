@@ -6,6 +6,7 @@ export type StatusPedido =
   | 'AGUARDANDO_PAGAMENTO' // só Pix
   | 'PAGAMENTO_APROVADO' // só Pix
   | 'AGUARDANDO'
+  | 'PEDIDO_RECEBIDO' // só pedidos agendados com dinheiro ou cartão
   | 'EM_PRODUCAO'
   | 'EM_ROTA_ENTREGA'
   | 'PRONTO_RETIRADA'

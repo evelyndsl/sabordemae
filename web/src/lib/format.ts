@@ -128,6 +128,7 @@ export const statusLabels: Record<StatusPedido, string> = {
   AGUARDANDO_PAGAMENTO: "Aguardando pagamento",
   PAGAMENTO_APROVADO: "Pagamento aprovado",
   AGUARDANDO: "Aguardando",
+  PEDIDO_RECEBIDO: "Pedido recebido",
   EM_PRODUCAO: "Em produção",
   EM_ROTA_ENTREGA: "Em rota de entrega",
   PRONTO_RETIRADA: "Pronto para retirada",
@@ -140,16 +141,20 @@ type PedidoFluxo = {
   tipoEntrega: TipoEntrega;
   formaPagamento: FormaPagamento;
   status: StatusPedido;
+  horarioAgendado: string | null;
 };
 
 // Etapas do pedido (mesmas regras da API):
 // - entrega não tem "pronto para retirada" e retirada não tem "em rota";
-// - Pix passa por "aguardando pagamento" e "pagamento aprovado" no lugar de "aguardando".
+// - Pix passa por "aguardando pagamento" e "pagamento aprovado" no lugar de "aguardando";
+// - agendado com dinheiro ou cartão tem "pedido recebido" depois de "aguardando" (a API muda sozinha).
 export function statusFlow(pedido: PedidoFluxo): StatusPedido[] {
   const inicio: StatusPedido[] =
     pedido.formaPagamento === "PIX"
       ? ["AGUARDANDO_PAGAMENTO", "PAGAMENTO_APROVADO"]
-      : ["AGUARDANDO"];
+      : pedido.horarioAgendado
+        ? ["AGUARDANDO", "PEDIDO_RECEBIDO"]
+        : ["AGUARDANDO"];
   const flow: StatusPedido[] = [
     ...inicio,
     "EM_PRODUCAO",

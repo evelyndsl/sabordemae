@@ -118,6 +118,10 @@ Observações de produção:
 
 Todo dia às 23h (Brasília), os pedidos em `EM_ROTA_ENTREGA` ou `PRONTO_RETIRADA` passam para `FINALIZADO`. Quem dispara é o cron da Vercel (`vercel.json`, `0 2 * * *`, em UTC), que chama `GET /cron/finalizar-pedidos` com `Authorization: Bearer <CRON_SECRET>`. O cron só roda no deploy de produção; no plano Hobby a execução pode acontecer em qualquer momento dentro da hora (entre 23h00 e 23h59). Rodando localmente, chame a rota manualmente.
 
+## Pedido recebido (automático)
+
+Pedidos agendados pagos com dinheiro ou cartão passam de `AGUARDANDO` para `PEDIDO_RECEBIDO` 1 minuto depois de feitos. Não há cron nem processo em segundo plano: a mudança é gravada na primeira consulta depois do prazo (`GET /pedidos`, `GET /pedido/:codigo` ou `PUT /pedido/:codigo/status`).
+
 ## Rotas
 
 | Método | Rota | Acesso |
