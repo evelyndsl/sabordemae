@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatPhone, telefoneColado, intervaloDoPeriodo, formatQtdItem, hasMaxTwoDecimals, nextStatus, parseMoney, statusFlow, temItemADividir, textoEndereco, normalizarTelefone, telefoneValido } from '@/lib/format'
+import { capitalizarPalavras, formatPhone, telefoneColado, intervaloDoPeriodo, formatQtdItem, hasMaxTwoDecimals, nextStatus, parseMoney, statusFlow, temItemADividir, textoEndereco, normalizarTelefone, telefoneValido } from '@/lib/format'
 import { whatsappLink } from '@/lib/whatsapp'
 
 describe('statusFlow e nextStatus', () => {
@@ -137,5 +137,13 @@ describe('telefone', () => {
     expect(telefoneValido('(44) 89123-4567')).toBe(false)
     expect(telefoneValido('99123-4567')).toBe(false)
     expect(telefoneValido('(04) 99123-4567')).toBe(false)
+  })
+})
+
+describe('capitalizarPalavras', () => {
+  it('deixa a inicial de cada palavra maiúscula, sem mexer no resto', () => {
+    expect(capitalizarPalavras('maria da silva')).toBe('Maria Da Silva')
+    expect(capitalizarPalavras('ana-clara érica')).toBe('Ana-Clara Érica')
+    expect(capitalizarPalavras('rua XV de novembro (fundos)')).toBe('Rua XV De Novembro (Fundos)')
   })
 })

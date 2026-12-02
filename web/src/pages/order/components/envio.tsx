@@ -1,7 +1,12 @@
 import { CalendarClock, Clock, MapPin, Store, Truck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { QUANDO_PRONTO, formatPrice, toLocalInputValue } from "@/lib/format";
+import {
+  QUANDO_PRONTO,
+  capitalizarPalavras,
+  formatPrice,
+  toLocalInputValue,
+} from "@/lib/format";
 import {
   erroDeAgendamento,
   pausaDoDiaTodo,
@@ -146,6 +151,8 @@ const Envio = ({
             id="endereco"
             value={endereco}
             onChange={(e) => setEndereco(e.target.value)}
+            onBlur={() => setEndereco(capitalizarPalavras(endereco))}
+            autoCapitalize="words"
             maxLength={300}
             autoComplete="address-line1"
             placeholder="Ex.: Rua das Flores"
@@ -163,12 +170,24 @@ const Envio = ({
             <Input
               id="numero"
               value={numero}
-              onChange={(e) => setNumero(e.target.value)}
+              inputMode="numeric"
+              onChange={(e) => setNumero(e.target.value.replace(/\D/g, ""))}
+              disabled={numero === "S/N"}
               maxLength={20}
               autoComplete="off"
               placeholder="Ex.: 123"
               aria-invalid={!!erros.numero}
             />
+            {/* O teclado numérico não tem letras: sem número é uma opção à parte. */}
+            <label className="drink-none">
+              <input
+                type="checkbox"
+                className="size-4 accent-current"
+                checked={numero === "S/N"}
+                onChange={(e) => setNumero(e.target.checked ? "S/N" : "")}
+              />
+              Sem número
+            </label>
             {erros.numero && <p className="field__error">{erros.numero}</p>}
           </div>
           <div className="field">
@@ -177,6 +196,8 @@ const Envio = ({
               id="bairro"
               value={bairro}
               onChange={(e) => setBairro(e.target.value)}
+              onBlur={() => setBairro(capitalizarPalavras(bairro))}
+              autoCapitalize="words"
               maxLength={100}
               autoComplete="address-level3"
               placeholder="Ex.: Centro"
@@ -190,10 +211,13 @@ const Envio = ({
         <div className="field mt-3">
           <Label htmlFor="referencia">
             Ponto de referência{" "}
-            <span className="field__optional">(opcional)</span>
+            <span className="field__optional">
+              {numero === "S/N" ? "(obrigatório sem número)" : "(opcional)"}
+            </span>
           </Label>
           <Input
             id="referencia"
+            required={numero === "S/N"}
             value={pontoReferencia}
             onChange={(e) => setPontoReferencia(e.target.value)}
             maxLength={200}

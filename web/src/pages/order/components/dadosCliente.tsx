@@ -1,6 +1,10 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatPhone, telefoneColado } from "@/lib/format";
+import {
+  capitalizarPalavras,
+  formatPhone,
+  telefoneColado,
+} from "@/lib/format";
 import type { Erros } from "@/types/types";
 
 interface DadosClienteProps {
@@ -37,6 +41,8 @@ const DadosCliente = ({
             id="nome"
             value={nome}
             onChange={(e) => setNome(e.target.value)}
+            onBlur={() => setNome(capitalizarPalavras(nome))}
+            autoCapitalize="words"
             autoComplete="name"
             aria-invalid={!!erros.nomeCliente}
           />

@@ -69,6 +69,16 @@ describe("entrega", () => {
     expect(res.json().pontoReferencia).toBeNull();
   });
 
+  it("sem número: a referência passa a ser obrigatória", async () => {
+    const semReferencia = await postPedido({ ...entrega, numero: "S/N", pontoReferencia: "  " });
+
+    expect(semReferencia.statusCode).toBe(400);
+    expect(semReferencia.json().erros).toEqual([expect.objectContaining({ campo: "pontoReferencia" })]);
+
+    const comReferencia = await postPedido({ ...entrega, numero: "S/N", pontoReferencia: "portão azul" });
+    expect(comReferencia.statusCode).toBe(201);
+  });
+
   it.each([
     ["endereço", "endereco", "Informe o endereço de entrega."],
     ["número", "numero", "Informe o número da residência."],

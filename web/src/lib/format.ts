@@ -7,6 +7,13 @@ const brl = new Intl.NumberFormat("pt-BR", {
 export const formatPrice = (value: number | string) =>
   brl.format(typeof value === "string" ? parseFloat(value) : value);
 
+/** "maria da silva" -> "Maria Da Silva". Só mexe na inicial: o resto fica como o cliente digitou ("XV"). */
+export const capitalizarPalavras = (texto: string) =>
+  texto.replace(
+    /(^|[\s\-/(])(\p{Ll})/gu,
+    (_, antes: string, letra: string) => antes + letra.toLocaleUpperCase("pt-BR"),
+  );
+
 /** "Rua das Flores, 123 - Centro". Pedidos antigos (sem número/bairro) mostram só o endereço. */
 export function textoEndereco(p: {
   endereco: string | null;

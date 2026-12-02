@@ -25,7 +25,11 @@ import {
   textoHorario,
   textoPeriodo,
 } from "@/lib/funcionamento";
-import { formatPhone, normalizarTelefone } from "@/lib/format";
+import {
+  capitalizarPalavras,
+  formatPhone,
+  normalizarTelefone,
+} from "@/lib/format";
 import { calcularPreco, quantidadeValida } from "@/lib/preco";
 import { validarPedido, valorTroco } from "@/lib/validar-pedido";
 import Quantidade from "./components/quantidade";
@@ -95,16 +99,22 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
   const [bebidasQtd, setBebidasQtd] = useState<Record<number, number>>({}); // bebidaId -> unidades
   const [semBebida, setSemBebida] = useState(false);
   const [tipo, setTipo] = useState<TipoEntrega | null>(null);
-  const [endereco, setEndereco] = useState(salvos?.endereco ?? "");
+  const [endereco, setEndereco] = useState(() =>
+    capitalizarPalavras(salvos?.endereco ?? ""),
+  );
   const [numero, setNumero] = useState(salvos?.numero ?? "");
-  const [bairro, setBairro] = useState(salvos?.bairro ?? "");
+  const [bairro, setBairro] = useState(() =>
+    capitalizarPalavras(salvos?.bairro ?? ""),
+  );
   const [pontoReferencia, setPontoReferencia] = useState(
     salvos?.pontoReferencia ?? "",
   );
   const [observacao, setObservacao] = useState("");
   const [quando, setQuando] = useState<Quando | null>(null);
   const [horario, setHorario] = useState("");
-  const [nome, setNome] = useState(salvos?.nome ?? "");
+  const [nome, setNome] = useState(() =>
+    capitalizarPalavras(salvos?.nome ?? ""),
+  );
   const [telefone, setTelefone] = useState(salvos?.telefone ?? "");
   const [pagamento, setPagamento] = useState<FormaPagamento | null>(null);
   const [precisaTroco, setPrecisaTroco] = useState(false);
@@ -204,6 +214,7 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
       endereco,
       numero,
       bairro,
+      pontoReferencia,
       quando,
       horario,
       foraDoHorario,
@@ -238,7 +249,7 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
     }
 
     const body: CriarPedidoBody = {
-      nomeCliente: nome.trim(),
+      nomeCliente: capitalizarPalavras(nome.trim()),
       telefone: normalizarTelefone(telefone),
       quantidade: qtd,
       // "misto": nenhum sabor (a loja monta a variedade). "quantidades": cada sabor com suas unidades.
@@ -260,9 +271,11 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
         })),
       }),
       tipoEntrega: tipo,
-      endereco: tipo === "ENTREGA" ? endereco.trim() : undefined,
+      endereco:
+        tipo === "ENTREGA" ? capitalizarPalavras(endereco.trim()) : undefined,
       numero: tipo === "ENTREGA" ? numero.trim() : undefined,
-      bairro: tipo === "ENTREGA" ? bairro.trim() : undefined,
+      bairro:
+        tipo === "ENTREGA" ? capitalizarPalavras(bairro.trim()) : undefined,
       pontoReferencia:
         tipo === "ENTREGA" && pontoReferencia.trim()
           ? pontoReferencia.trim()

@@ -43,6 +43,7 @@ export interface DadosPedido {
   endereco: string
   numero: string
   bairro: string
+  pontoReferencia: string
   quando: Quando | null
   horario: string
   foraDoHorario: boolean
@@ -77,7 +78,9 @@ export function validarPedido(d: DadosPedido): Erros {
   if (!d.tipo) e.tipoEntrega = 'Escolha entrega ou retirada.'
   if (d.tipo === 'ENTREGA') {
     if (d.endereco.trim().length < 5) e.endereco = 'Informe a rua ou avenida de entrega.'
-    if (!d.numero.trim()) e.numero = 'Informe o número (ou S/N).'
+    if (!d.numero.trim()) e.numero = 'Informe o número ou marque "Sem número".'
+    if (d.numero === 'S/N' && !d.pontoReferencia.trim())
+      e.pontoReferencia = 'Sem número: informe um ponto de referência para identificar a casa.'
     if (!d.bairro.trim()) e.bairro = 'Informe o bairro.'
   }
   if (!d.quando) e.quando = 'Escolha quando quer receber.'
