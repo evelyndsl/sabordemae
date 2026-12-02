@@ -64,8 +64,12 @@ export const funcionamentoRespostaSchema = z.object({
   // Resultado agora: false se fechado manualmente, de férias ou fora do horário.
   aberto: z.boolean(),
   motivoFechado: z.enum(["FECHADO_MANUAL", "FERIAS", "FORA_DO_HORARIO"]).nullable(),
-  // false = hoje só retirada (entrega ainda pode ser agendada para outro dia).
+  // false = há uma pausa de entrega hoje, em andamento ou marcada para mais tarde.
   entregaHoje: z.boolean(),
+  // Pausa de hoje (HH:MM). `de` nulo = desde o começo do dia; `ate` nulo = até o fim do dia. Nula = sem pausa.
+  pausaEntrega: z.object({ de: z.string().nullable(), ate: z.string().nullable() }).nullable(),
+  // false = entrega "assim que ficar pronto" indisponível agora (em pausa, ou o preparo alcançaria uma).
+  entregaImediata: z.boolean(),
   // Período de férias em andamento ou futuro (AAAA-MM-DD, inclusive); nulo quando não há ou já acabou.
   ferias: z.object({ inicio: z.string(), fim: z.string() }).nullable(),
 });
@@ -149,6 +153,8 @@ export const atualizarFuncionamentoSchema = z
     horarioFechamento: horario.nullable(),
     estabelecimentoFechado: z.boolean(),
     entregaHoje: z.boolean(),
+    // Período sem entrega, só com entregaHoje false. Ausente ou nula = o dia todo.
+    pausaEntrega: z.object({ de: horario.nullable(), ate: horario.nullable() }).nullable().optional(),
     // Ausente = não altera. Ao menos um dia (para fechar tudo, use "estabelecimento fechado").
     diasAtendimento: z
       .array(z.number().int().min(0).max(6))
@@ -157,6 +163,15 @@ export const atualizarFuncionamentoSchema = z
       .optional(),
   })
   .superRefine((f, ctx) => {
+    const { de, ate } = f.pausaEntrega ?? {};
+    // HH:MM com dois dígitos: a comparação de texto segue a ordem do relógio.
+    if (ate && ate <= (de ?? "00:00")) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["pausaEntrega", "ate"],
+        message: "O fim da pausa deve ser depois do início.",
+      });
+    }
     if ((f.horarioAbertura === null) !== (f.horarioFechamento === null)) {
       ctx.addIssue({
         code: "custom",

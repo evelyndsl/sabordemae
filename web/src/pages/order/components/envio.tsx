@@ -1,7 +1,18 @@
 import { CalendarClock, Clock, MapPin, Store, Truck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { QUANDO_PRONTO, formatPrice, toLocalInputValue } from "@/lib/format";
+import {
+  QUANDO_PRONTO,
+  capitalizarPalavras,
+  formatPrice,
+  toLocalInputValue,
+} from "@/lib/format";
+import {
+  erroDeAgendamento,
+  pausaDoDiaTodo,
+  textoPausa,
+  textoPeriodo,
+} from "@/lib/funcionamento";
 import type {
   Erros,
   Funcionamento,
@@ -32,7 +43,6 @@ interface EnvioProps {
   /** Regras de horário calculadas no formulário (também usadas na validação). */
   horarioAtendimento: string | null;
   foraDoHorario: boolean;
-  semEntregaHoje: boolean;
   prontoIndisponivel: boolean;
   menorHorario: Date;
   erros: Erros;
@@ -58,16 +68,36 @@ const Envio = ({
   setHorario,
   horarioAtendimento,
   foraDoHorario,
-  semEntregaHoje,
   prontoIndisponivel,
   menorHorario,
   erros,
 }: EnvioProps) => {
+  const pausa = funcionamento.pausaEntrega;
+  const semEntregaODiaTodo = !!pausa && pausaDoDiaTodo(pausa);
+  const { ferias } = funcionamento;
+  // Data bloqueada (férias, fora do atendimento ou entrega pausada): avisa já na escolha, sem esperar o envio.
+  const erroHorario =
+    (horario
+      ? erroDeAgendamento(funcionamento, tipo, new Date(horario))
+      : undefined) ?? erros.horarioAgendado;
+
   return (
     <section className="section">
       <h2 className="section__title">
         <span className="section__step">4</span> Entrega ou retirada
       </h2>
+      {pausa && (
+        <div role="status" className="aviso-pausa">
+          <p className="aviso-pausa__title">
+            <Truck className="size-4 shrink-0" /> {textoPausa(pausa)}
+          </p>
+          <p>
+            {semEntregaODiaTodo
+              ? "Para receber em casa, agende a entrega para outro dia. A retirada segue normal."
+              : "Você pode agendar a entrega para fora desse período. A retirada segue normal."}
+          </p>
+        </div>
+      )}
       <div className="option-grid">
         <button
           type="button"
@@ -83,7 +113,7 @@ const Envio = ({
             {formatPrice(taxas.taxaAte49)}. De 50 a{" "}
             {taxas.entregaGratisAPartirDe - 1}:{" "}
             {formatPrice(taxas.taxaDe50a199)}.
-            {semEntregaHoje && (
+            {semEntregaODiaTodo && (
               <strong className="option__aviso">
                 {" "}
                 Hoje não: só agendando para outro dia.
@@ -121,6 +151,8 @@ const Envio = ({
             id="endereco"
             value={endereco}
             onChange={(e) => setEndereco(e.target.value)}
+            onBlur={() => setEndereco(capitalizarPalavras(endereco))}
+            autoCapitalize="words"
             maxLength={300}
             autoComplete="address-line1"
             placeholder="Ex.: Rua das Flores"
@@ -132,13 +164,15 @@ const Envio = ({
         </div>
       )}
       {tipo === "ENTREGA" && (
-        <div className="field-pair mt-3">
+        <div className="address-pair mt-3">
           <div className="field">
             <Label htmlFor="numero">Número</Label>
             <Input
               id="numero"
               value={numero}
-              onChange={(e) => setNumero(e.target.value)}
+              inputMode="numeric"
+              onChange={(e) => setNumero(e.target.value.replace(/\D/g, ""))}
+              disabled={numero === "S/N"}
               maxLength={20}
               autoComplete="off"
               placeholder="Ex.: 123"
@@ -146,12 +180,24 @@ const Envio = ({
             />
             {erros.numero && <p className="field__error">{erros.numero}</p>}
           </div>
+          {/* O teclado numérico não tem letras: sem número é uma opção à parte. */}
+          <label className="drink-none address-pair__sem-numero">
+            <input
+              type="checkbox"
+              className="size-4 accent-current"
+              checked={numero === "S/N"}
+              onChange={(e) => setNumero(e.target.checked ? "S/N" : "")}
+            />
+            Sem número
+          </label>
           <div className="field">
             <Label htmlFor="bairro">Bairro</Label>
             <Input
               id="bairro"
               value={bairro}
               onChange={(e) => setBairro(e.target.value)}
+              onBlur={() => setBairro(capitalizarPalavras(bairro))}
+              autoCapitalize="words"
               maxLength={100}
               autoComplete="address-level3"
               placeholder="Ex.: Centro"
@@ -165,10 +211,13 @@ const Envio = ({
         <div className="field mt-3">
           <Label htmlFor="referencia">
             Ponto de referência{" "}
-            <span className="field__optional">(opcional)</span>
+            <span className="field__optional">
+              {numero === "S/N" ? "(obrigatório sem número)" : "(opcional)"}
+            </span>
           </Label>
           <Input
             id="referencia"
+            required={numero === "S/N"}
             value={pontoReferencia}
             onChange={(e) => setPontoReferencia(e.target.value)}
             maxLength={200}
@@ -209,7 +258,7 @@ const Envio = ({
             {foraDoHorario
               ? "Indisponível agora: estamos fora do horário de atendimento."
               : prontoIndisponivel
-                ? "Indisponível para entrega hoje. Agende para outro dia."
+                ? "Indisponível para entrega agora. Agende um horário."
                 : `Para quando finalizar o preparo (${tempo.minimoMin} a ${tempo.maximoMin} min).`}
           </span>
         </button>
@@ -235,20 +284,26 @@ const Envio = ({
             value={horario}
             min={toLocalInputValue(menorHorario)}
             onChange={(e) => setHorario(e.target.value)}
-            aria-invalid={!!erros.horarioAgendado}
+            aria-invalid={!!erroHorario}
           />
-          {erros.horarioAgendado ? (
-            <p className="field__error">{erros.horarioAgendado}</p>
+          {erroHorario ? (
+            <p role="alert" className="field__error">
+              {erroHorario}
+            </p>
           ) : (
             (horarioAtendimento ||
-              (tipo === "ENTREGA" && semEntregaHoje)) && (
+              ferias ||
+              (tipo === "ENTREGA" && pausa)) && (
               <p className="field__hint">
                 {[
                   horarioAtendimento &&
                     `Atendimento ${horarioAtendimento}.`,
+                  ferias && `Sem agendamentos ${textoPeriodo(ferias)} (férias).`,
                   tipo === "ENTREGA" &&
-                    semEntregaHoje &&
-                    "Entregas a partir de amanhã.",
+                    pausa &&
+                    (semEntregaODiaTodo
+                      ? "Entregas a partir de amanhã."
+                      : textoPausa(pausa)),
                 ]
                   .filter(Boolean)
                   .join(" ")}

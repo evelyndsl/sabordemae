@@ -98,6 +98,14 @@ export const criarPedidoSchema = z
       if (!pedido.bairro) {
         ctx.addIssue({ code: "custom", path: ["bairro"], message: "Informe o bairro." });
       }
+      // Sem número, só o ponto de referência identifica a casa.
+      if (/^s\/?n$/i.test(pedido.numero ?? "") && !pedido.pontoReferencia) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["pontoReferencia"],
+          message: "Sem número: informe um ponto de referência para identificar a casa.",
+        });
+      }
     }
 
     if (pedido.horarioAgendado && pedido.horarioAgendado.getTime() <= Date.now()) {

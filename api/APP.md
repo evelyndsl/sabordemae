@@ -82,7 +82,7 @@ O preço é sempre calculado no servidor; o valor enviado pelo cliente é ignora
 | Horário (entrega e retirada) | `horarioAgendado` opcional (data e hora com fuso, no futuro). Ausente = "para quando ficar pronto": o admin informa o tempo de preparo do pedido em `PUT /pedido/{codigo}/tempo-preparo` `{ minutos }` e a resposta traz `tempoPreparoMin` e `previsaoEm` |
 | Sabores | Três formas de enviar `sabores`: (1) vazio = pedido misto (na resposta vem um único item `{ sabor: "Misto", quantidade }`, no banco `saborId` nulo); (2) cada sabor com `quantidade`: a soma deve ser exatamente a quantidade do pedido; (3) só os sabores, **sem** `quantidade`: a loja divide as unidades e cada item vem com `quantidade: null`. Misturar itens com e sem quantidade é recusado (400). Sabor repetido é recusado |
 | Endereço de entrega | Obrigatórios na entrega: `endereco` (rua ou avenida, 5 a 300 caracteres), `numero` (até 20, aceita "S/N") e `bairro` (até 100). Texto em branco conta como não informado. Na retirada são ignorados. Pedidos antigos podem ter número e bairro dentro de `endereco` |
-| Ponto de referência | `pontoReferencia` opcional (até 200 caracteres), só vale na entrega; vazio é tratado como não informado |
+| Ponto de referência | `pontoReferencia` opcional (até 200 caracteres), só vale na entrega; vazio é tratado como não informado. **Obrigatório quando o número é "S/N"** |
 | Código do pedido | 8 caracteres (sem I, L, O, 0, 1), usado pelo cliente para consultar `GET /pedido/{codigo}` |
 
 Exemplos: 10 retirada = R$ 13,00 · 10 entrega = R$ 20,00 · 50 entrega = R$ 44,00 · 110 retirada = R$ 70,40 · 190 entrega = R$ 126,60 · 200 entrega = R$ 128,00 (sem taxa).
@@ -94,12 +94,12 @@ Exemplos: 10 retirada = R$ 13,00 · 10 entrega = R$ 20,00 · 50 entrega = R$ 44,
 - **O pedido com Pix só é iniciado depois do comprovante e da confirmação do pagamento.** Ele fica em `AGUARDANDO_PAGAMENTO` até o admin conferir o comprovante e mudar para `PAGAMENTO_APROVADO`; só então segue para `EM_PRODUCAO`. O cliente é avisado disso na página de pedido (ao escolher Pix) e no acompanhamento.
 
 ## Funcionamento (horário, fechado e entrega do dia)
-Tudo no horário de Brasília. `GET /funcionamento` (público) devolve `{ horarioAbertura, horarioFechamento, estabelecimentoFechado, aberto, motivoFechado, entregaHoje, ferias }`; o admin altera com `PUT /funcionamento` (e as férias com `PUT /ferias`).
+Tudo no horário de Brasília. `GET /funcionamento` (público) devolve `{ horarioAbertura, horarioFechamento, estabelecimentoFechado, aberto, motivoFechado, entregaHoje, pausaEntrega, entregaImediata, ferias }`; o admin altera com `PUT /funcionamento` (e as férias com `PUT /ferias`).
 - **Horário de atendimento:** um intervalo diário (`"HH:MM"`), igual todos os dias. Os dois campos `null` = sem horário definido, sem restrição. A abertura vale e o fechamento não (às 18:00 em ponto já fechou). Se o fechamento for menor que a abertura (18:00 às 02:00), o atendimento passa da meia-noite.
 - **Estabelecimento fechado:** chave do admin que fecha de vez, independente do horário, até ser desligada. Fechado manualmente, **nenhum pedido** é aceito, nem os agendados.
 - **Férias:** período do primeiro ao último dia, inclusive (`ferias: { inicio, fim }`, `"AAAA-MM-DD"`). Durante ele, `motivoFechado: "FERIAS"` e **nenhum pedido** é aceito; antes dele, não dá para agendar para um dia do período. A página de pedido mostra uma faixa rolante desde que as datas são salvas. Passado o último dia, tudo volta ao normal sozinho e `ferias` vem `null`.
 - **Fora do horário** (sem a chave ligada): `POST /pedido` sem `horarioAgendado` ("assim que ficar pronto") é recusado; o cliente pode **agendar** para um horário dentro do atendimento. Com horário definido, todo `horarioAgendado` precisa cair dentro dele.
-- **Entrega do dia:** o admin desliga a entrega só para hoje (`entregaHoje: false`). Guardamos o dia (`entregaSuspensaEm`), então a chave volta a ligar sozinha à meia-noite. Hoje só retirada: entrega "assim que ficar pronto" ou agendada para hoje é recusada; entrega agendada para outro dia é aceita.
+- **Entrega do dia:** o admin pausa a entrega só para hoje (`entregaHoje: false`), o dia todo ou num período (`pausaEntrega: { de, ate }`, `"HH:MM"`; `de` nulo = desde o começo do dia, `ate` nulo = até o fim). O início é inclusivo e o fim exclusivo. Entrega agendada para dentro da pausa é recusada; fora dela, ou em outro dia, é aceita. "Assim que ficar pronto" é recusado durante a pausa e também quando o tempo máximo de preparo a alcançaria (`entregaImediata: false`). Passado o fim da pausa, ou à meia-noite, tudo volta ao normal sozinho. Pedidos já feitos não são alterados.
 - Os bloqueios respondem 400 com mensagem em português. O front espelha as regras só para avisar antes de enviar; a decisão é sempre da API.
 
 ## Testes
@@ -119,7 +119,7 @@ Tudo no horário de Brasília. `GET /funcionamento` (público) devolve `{ horari
 | `DELETE /pedido/{codigo}` | Exclui o pedido e seus itens de forma definitiva (204). Não há como desfazer |
 | `PUT /tempo-preparo` | `{ minimoMin, maximoMin }` |
 | `PUT /taxa-entrega` | `{ taxaAte49, taxaDe50a199 }` (em reais, até 2 casas) |
-| `PUT /funcionamento` | `{ horarioAbertura, horarioFechamento, estabelecimentoFechado, entregaHoje }`, sempre o estado completo. Horários `"HH:MM"` ou `null` nos dois |
+| `PUT /funcionamento` | `{ horarioAbertura, horarioFechamento, estabelecimentoFechado, entregaHoje, pausaEntrega? }`, sempre o estado completo (`pausaEntrega` ausente com `entregaHoje: false` = o dia todo). Horários `"HH:MM"` ou `null` nos dois |
 | `PUT /ferias` | `{ inicio, fim }` em `"AAAA-MM-DD"`; os dois `null` removem. `fim` não pode ser antes de `inicio` nem estar no passado |
 | `PUT /pix` | `{ tipo: CPF \| CNPJ \| TELEFONE \| ALEATORIA, chave }`. CPF e CNPJ são validados pelos dígitos verificadores, o telefone exige DDD e a chave aleatória deve ser um UUID |
 | `PUT /valores` | Tabela completa (10 a 100) mais `valorUnidadeAcimaDe100` |

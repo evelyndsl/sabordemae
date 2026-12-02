@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useStatusUpdate } from '@/hooks/use-status-update'
 import { useFetch } from '@/hooks/use-fetch'
 import { api } from '@/lib/api'
-import { allStatuses, formatDateTime, formatPhone, formatPrice, formatTime, intervaloDoPeriodo, nextStatus, paymentLabels, QUANDO_PRONTO, statusLabels, textoEndereco, tipoLabels, todayISO, type Periodo } from '@/lib/format'
+import { allStatuses, formatDateTime, formatPhone, formatPrice, formatTime, intervaloDoPeriodo, nextStatus, notaDivisao, paymentLabels, QUANDO_PRONTO, statusLabels, textoEndereco, tipoLabels, todayISO, type Periodo } from '@/lib/format'
 import type { PedidoAdmin, StatusPedido } from '@/types/types'
 
 function OrderCard({
@@ -22,6 +22,7 @@ function OrderCard({
   onAdvance: (status: StatusPedido) => void
 }) {
   const next = nextStatus(pedido)
+  const divisao = notaDivisao(pedido.quantidadeTotal, pedido.itens)
   return (
     <li>
       <article className="order-card">
@@ -41,6 +42,7 @@ function OrderCard({
             </li>
           ))}
         </ul>
+        {divisao && <p className="summary__note mb-2 font-semibold">{divisao}</p>}
         <div className="order-card__info">
           {pedido.tipoEntrega === 'ENTREGA' ? <p><MapPin /> {textoEndereco(pedido)}{pedido.pontoReferencia ? ` · Ref.: ${pedido.pontoReferencia}` : ''}</p> : <p><Store /> Retirada no local{pedido.enderecoRetirada ? ` · ${pedido.enderecoRetirada}` : ''}</p>}
           <p>

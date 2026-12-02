@@ -14,6 +14,33 @@
   font-weight: 600;
 }
 
+/* Pausa de entrega: quadro vermelho logo abaixo do título "Entrega ou retirada". */
+.aviso-pausa {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border: 2px solid #ca0000;
+  border-radius: var(--radius);
+  /* Vermelho claro por transparência: funciona nos temas claro e escuro. */
+  background: color-mix(in srgb, #ca0000 12%, transparent);
+  color: var(--foreground);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.aviso-pausa__title {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-weight: 700;
+}
+
+/* Admin: horários da pausa de entrega, abaixo da chave. */
+.pausa-entrega {
+  padding-bottom: 0.875rem;
+}
+
 /* Opções indisponíveis (ex.: "assim que ficar pronto" fora do horário). */
 .option:disabled {
   opacity: 0.55;

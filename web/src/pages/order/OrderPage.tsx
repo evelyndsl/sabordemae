@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Clock, Info, MapPinCheck, Search, Store, Truck } from "lucide-react";
+import { Clock, Info, MapPinCheck, Search, Store } from "lucide-react";
 import { AvisoEntrega } from "@/components/aviso-entrega";
 import { FaixaFerias } from "@/components/faixa-ferias";
 import { ErrorState, LoadingState } from "@/components/state-views";
@@ -20,8 +20,16 @@ import { useFetch } from "@/hooks/use-fetch";
 import { ApiError, api } from "@/lib/api";
 import { apagarDados, carregarDados, salvarDados } from "@/lib/dados-cliente";
 import { useConsentimento } from "@/lib/consentimento";
-import { textoHorario, textoPeriodo } from "@/lib/funcionamento";
-import { formatPhone, normalizarTelefone } from "@/lib/format";
+import {
+  menorHorarioDeEntrega,
+  textoHorario,
+  textoPeriodo,
+} from "@/lib/funcionamento";
+import {
+  capitalizarPalavras,
+  formatPhone,
+  normalizarTelefone,
+} from "@/lib/format";
 import { calcularPreco, quantidadeValida } from "@/lib/preco";
 import { validarPedido, valorTroco } from "@/lib/validar-pedido";
 import Quantidade from "./components/quantidade";
@@ -91,16 +99,22 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
   const [bebidasQtd, setBebidasQtd] = useState<Record<number, number>>({}); // bebidaId -> unidades
   const [semBebida, setSemBebida] = useState(false);
   const [tipo, setTipo] = useState<TipoEntrega | null>(null);
-  const [endereco, setEndereco] = useState(salvos?.endereco ?? "");
+  const [endereco, setEndereco] = useState(() =>
+    capitalizarPalavras(salvos?.endereco ?? ""),
+  );
   const [numero, setNumero] = useState(salvos?.numero ?? "");
-  const [bairro, setBairro] = useState(salvos?.bairro ?? "");
+  const [bairro, setBairro] = useState(() =>
+    capitalizarPalavras(salvos?.bairro ?? ""),
+  );
   const [pontoReferencia, setPontoReferencia] = useState(
     salvos?.pontoReferencia ?? "",
   );
   const [observacao, setObservacao] = useState("");
   const [quando, setQuando] = useState<Quando | null>(null);
   const [horario, setHorario] = useState("");
-  const [nome, setNome] = useState(salvos?.nome ?? "");
+  const [nome, setNome] = useState(() =>
+    capitalizarPalavras(salvos?.nome ?? ""),
+  );
   const [telefone, setTelefone] = useState(salvos?.telefone ?? "");
   const [pagamento, setPagamento] = useState<FormaPagamento | null>(null);
   const [precisaTroco, setPrecisaTroco] = useState(false);
@@ -164,22 +178,20 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
     ["DINHEIRO", "CARTAO", "PIX"] as FormaPagamento[]
   ).filter((f) => f !== "PIX" || pix.configurada);
 
-  // Fora do horário ou sem entrega no dia, "assim que ficar pronto" não vale: o cliente agenda.
+  // Fora do horário ou com a entrega pausada, "assim que ficar pronto" não vale: o cliente agenda.
   const horarioAtendimento = textoHorario(funcionamento);
   const foraDoHorario = funcionamento.motivoFechado === "FORA_DO_HORARIO";
-  const semEntregaHoje = !funcionamento.entregaHoje;
+  const semEntregaImediata = !funcionamento.entregaImediata;
   const prontoIndisponivel =
-    foraDoHorario || (tipo === "ENTREGA" && semEntregaHoje);
-  const menorHorario = new Date();
-  if (tipo === "ENTREGA" && semEntregaHoje) {
-    menorHorario.setDate(menorHorario.getDate() + 1);
-    menorHorario.setHours(0, 0, 0, 0);
-  }
+    foraDoHorario || (tipo === "ENTREGA" && semEntregaImediata);
+  const menorHorario = menorHorarioDeEntrega(
+    tipo === "ENTREGA" ? funcionamento.pausaEntrega : null,
+  );
 
   function escolherTipo(novo: TipoEntrega) {
     setTipo(novo);
-    // Sem entrega hoje: quem já tinha marcado "assim que ficar pronto" precisa escolher uma data.
-    if (novo === "ENTREGA" && semEntregaHoje && quando === "pronto")
+    // Entrega pausada: quem já tinha marcado "assim que ficar pronto" precisa escolher uma data.
+    if (novo === "ENTREGA" && semEntregaImediata && quando === "pronto")
       setQuando("agendar");
   }
 
@@ -202,6 +214,7 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
       endereco,
       numero,
       bairro,
+      pontoReferencia,
       quando,
       horario,
       foraDoHorario,
@@ -236,7 +249,7 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
     }
 
     const body: CriarPedidoBody = {
-      nomeCliente: nome.trim(),
+      nomeCliente: capitalizarPalavras(nome.trim()),
       telefone: normalizarTelefone(telefone),
       quantidade: qtd,
       // "misto": nenhum sabor (a loja monta a variedade). "quantidades": cada sabor com suas unidades.
@@ -258,9 +271,11 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
         })),
       }),
       tipoEntrega: tipo,
-      endereco: tipo === "ENTREGA" ? endereco.trim() : undefined,
+      endereco:
+        tipo === "ENTREGA" ? capitalizarPalavras(endereco.trim()) : undefined,
       numero: tipo === "ENTREGA" ? numero.trim() : undefined,
-      bairro: tipo === "ENTREGA" ? bairro.trim() : undefined,
+      bairro:
+        tipo === "ENTREGA" ? capitalizarPalavras(bairro.trim()) : undefined,
       pontoReferencia:
         tipo === "ENTREGA" && pontoReferencia.trim()
           ? pontoReferencia.trim()
@@ -377,7 +392,6 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
           setHorario={setHorario}
           horarioAtendimento={horarioAtendimento}
           foraDoHorario={foraDoHorario}
-          semEntregaHoje={semEntregaHoje}
           prontoIndisponivel={prontoIndisponivel}
           menorHorario={menorHorario}
           erros={erros}
@@ -513,7 +527,8 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
   );
 }
 
-// Avisos do topo da página: estabelecimento fechado, férias, fora do horário e dia sem entrega.
+// Avisos do topo da página: estabelecimento fechado, férias e fora do horário. A pausa de entrega é
+// avisada na própria seção "Entrega ou retirada".
 function AvisoFuncionamento({ f }: { f: Funcionamento }) {
   const horario = textoHorario(f);
 
@@ -545,28 +560,18 @@ function AvisoFuncionamento({ f }: { f: Funcionamento }) {
     );
   }
 
+  if (f.motivoFechado !== "FORA_DO_HORARIO") return null;
+
   return (
-    <>
-      {f.motivoFechado === "FORA_DO_HORARIO" && (
-        <div role="status" className="alert alert--info aviso">
-          <p className="aviso__title">
-            <Clock className="size-4" /> Fora do horário de atendimento
-          </p>
-          <p>
-            Nosso atendimento é {horario}. Você pode fazer o pedido agendando um
-            horário dentro do atendimento.
-          </p>
-        </div>
-      )}
-      {!f.entregaHoje && (
-        <div role="status" className="alert alert--info aviso">
-          <p className="aviso__title">
-            <Truck className="size-4" /> Hoje só temos retirada
-          </p>
-          <p>Para receber em casa, agende a entrega para outro dia.</p>
-        </div>
-      )}
-    </>
+    <div role="status" className="alert alert--info aviso">
+      <p className="aviso__title">
+        <Clock className="size-4" /> Fora do horário de atendimento
+      </p>
+      <p>
+        Nosso atendimento é {horario}. Você pode fazer o pedido agendando um
+        horário dentro do atendimento.
+      </p>
+    </div>
   );
 }
 

@@ -7,6 +7,13 @@ const brl = new Intl.NumberFormat("pt-BR", {
 export const formatPrice = (value: number | string) =>
   brl.format(typeof value === "string" ? parseFloat(value) : value);
 
+/** "maria da silva" -> "Maria Da Silva". Só mexe na inicial: o resto fica como o cliente digitou ("XV"). */
+export const capitalizarPalavras = (texto: string) =>
+  texto.replace(
+    /(^|[\s\-/(])(\p{Ll})/gu,
+    (_, antes: string, letra: string) => antes + letra.toLocaleUpperCase("pt-BR"),
+  );
+
 /** "Rua das Flores, 123 - Centro". Pedidos antigos (sem número/bairro) mostram só o endereço. */
 export function textoEndereco(p: {
   endereco: string | null;
@@ -199,3 +206,17 @@ export const formatQtdItem = (quantidade: number | null) =>
   quantidade === null ? "a dividir" : `${quantidade} un.`;
 export const temItemADividir = (itens: { quantidade: number | null }[]) =>
   itens.some((i) => i.quantidade === null);
+
+/** Painel: quanto vai de cada sabor quando o cliente só os escolheu. null quando não há o que dividir. */
+export function notaDivisao(
+  total: number,
+  itens: { quantidade: number | null }[],
+) {
+  if (!itens.length || !itens.every((i) => i.quantidade === null)) return null;
+  if (itens.length === 1) return `São ${total} unidades do mesmo sabor.`;
+  const cada = Math.floor(total / itens.length);
+  const sobra = total % itens.length;
+  const base = `São ${cada} de cada sabor`;
+  if (!sobra) return `${base}.`;
+  return `${base}, e ${sobra === 1 ? "sobra 1 unidade" : `sobram ${sobra} unidades`} para distribuir.`;
+}

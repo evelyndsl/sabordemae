@@ -13,7 +13,7 @@ import { useFetch } from '@/hooks/use-fetch'
 import { useSave } from '@/hooks/use-save'
 import { useStatusUpdate } from '@/hooks/use-status-update'
 import { ApiError, api } from '@/lib/api'
-import { formatDateTime, formatPhone, formatPrice, formatTime, paymentLabels, QUANDO_PRONTO, statusFlow, statusLabels, tipoLabels, textoEndereco, textoTroco } from '@/lib/format'
+import { notaDivisao, formatDateTime, formatPhone, formatPrice, formatTime, paymentLabels, QUANDO_PRONTO, statusFlow, statusLabels, tipoLabels, textoEndereco, textoTroco } from '@/lib/format'
 import { textoPrazoPix } from '@/lib/prazo-pix'
 import { whatsappLink } from '@/lib/whatsapp'
 import type { Pedido, PedidoAdmin } from '@/types/types'
@@ -275,7 +275,7 @@ Endereço: ${enderecoRetirada}` : ''}`,
 
         <section className="section">
           <h3 className="section__title mb-2"><Package className="size-4" /> Itens</h3>
-          <PedidoItens pedido={p} notaDividir={`O cliente escolheu só os sabores: divida as ${p.quantidadeTotal} unidades entre eles.`} />
+          <PedidoItens pedido={p} notaDividir={`O cliente escolheu só os sabores. ${notaDivisao(p.quantidadeTotal, p.itens) ?? `Divida as ${p.quantidadeTotal} unidades entre eles.`}`} />
         </section>
       </div>
 

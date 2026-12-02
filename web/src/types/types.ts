@@ -69,10 +69,20 @@ export interface Funcionamento {
   /** Resultado agora (fechado manualmente ou fora do horário = false). */
   aberto: boolean
   motivoFechado: 'FECHADO_MANUAL' | 'FERIAS' | 'FORA_DO_HORARIO' | null
-  /** false = hoje só retirada (a entrega ainda pode ser agendada para outro dia). */
+  /** false = há uma pausa de entrega hoje, em andamento ou marcada para mais tarde. */
   entregaHoje: boolean
+  /** Pausa de entrega de hoje; null quando não há ou já terminou. */
+  pausaEntrega: PausaEntrega | null
+  /** false = entrega "assim que ficar pronto" indisponível agora. */
+  entregaImediata: boolean
   /** Férias em andamento ou futuras; null quando não há ou já acabaram. */
   ferias: Ferias | null
+}
+
+/** Horários HH:MM. `de` null = desde o começo do dia; `ate` null = até o fim do dia. */
+export interface PausaEntrega {
+  de: string | null
+  ate: string | null
 }
 
 /** Primeiro e último dia fechado (AAAA-MM-DD, inclusive). */
@@ -89,6 +99,8 @@ export interface SalvarFuncionamentoBody {
   horarioFechamento: string | null
   estabelecimentoFechado: boolean
   entregaHoje: boolean
+  /** Só vale com entregaHoje false; null = o dia todo. */
+  pausaEntrega: PausaEntrega | null
   diasAtendimento?: number[]
 }
 

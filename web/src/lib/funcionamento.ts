@@ -1,4 +1,4 @@
-import type { Ferias, Funcionamento, TipoEntrega } from '@/types/types'
+import type { Ferias, Funcionamento, PausaEntrega, TipoEntrega } from '@/types/types'
 
 // Espelha as regras da API (api/src/services/funcionamento.ts) só para avisar o cliente antes de enviar.
 // Quem decide é sempre a API. Tudo no horário de Brasília.
@@ -110,12 +110,37 @@ export function textoPeriodo({ inicio, fim }: Ferias) {
   return inicio === fim ? `no dia ${formatarDiaMes(inicio)}` : `de ${formatarDiaMes(inicio)} até ${formatarDiaMes(fim)}`
 }
 
+export const pausaDoDiaTodo = (p: PausaEntrega) => !p.de && !p.ate
+
+/** Frase que explica a pausa de entrega de hoje. */
+export function textoPausa({ de, ate }: PausaEntrega) {
+  if (de && ate) return `Hoje não faremos entregas das ${formatarHora(de)} às ${formatarHora(ate)}.`
+  if (ate) return `Hoje as entregas começam a partir das ${formatarHora(ate)}.`
+  if (de) return `Hoje as entregas vão só até as ${formatarHora(de)}.`
+  return 'Hoje não estamos fazendo entregas.'
+}
+
+/** Início inclusivo, fim exclusivo. */
+function dentroDaPausa({ de, ate }: PausaEntrega, data: Date) {
+  const minutos = minutosEmBrasilia(data)
+  return (!de || minutos >= paraMinutos(de)) && (!ate || minutos < paraMinutos(ate))
+}
+
+/** Primeiro horário que faz sentido oferecer no agendamento de uma entrega. */
+export function menorHorarioDeEntrega(pausa: PausaEntrega | null, agora = new Date()) {
+  if (!pausa || !dentroDaPausa(pausa, agora)) return agora
+  if (pausa.ate) return new Date(`${diaEmBrasilia(agora)}T${pausa.ate}:00-03:00`)
+  const amanha = diaEmBrasilia(new Date(agora.getTime() + 24 * 3600_000))
+  return new Date(`${amanha}T00:00:00-03:00`)
+}
+
 /** Mensagem de erro para um pedido agendado (undefined = tudo certo). */
 export function erroDeAgendamento(f: Funcionamento, tipo: TipoEntrega | null, horario: Date, agora = new Date()) {
   if (f.ferias && emFerias(f, horario)) return `Estaremos fechados ${textoPeriodo(f.ferias)}. Escolha uma data fora desse período.`
   if (!dentroDoHorario(f, horario)) return `Escolha um horário dentro do atendimento (${textoHorario(f)}).`
-  if (tipo === 'ENTREGA' && !f.entregaHoje && diaEmBrasilia(horario) === diaEmBrasilia(agora)) {
-    return 'Hoje não estamos fazendo entregas. Escolha outro dia ou a retirada.'
+  const pausa = f.pausaEntrega
+  if (tipo === 'ENTREGA' && pausa && diaEmBrasilia(horario) === diaEmBrasilia(agora) && dentroDaPausa(pausa, horario)) {
+    return `${textoPausa(pausa)} Escolha ${pausaDoDiaTodo(pausa) ? 'outro dia' : 'outro horário'} ou a retirada.`
   }
   return undefined
 }

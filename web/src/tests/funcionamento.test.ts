@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dentroDoHorario, diaEmBrasilia, emFerias, erroDeAgendamento, formatarHora, minutosEmBrasilia, textoDias, textoHorario, textoPeriodo } from '@/lib/funcionamento'
+import { dentroDoHorario, diaEmBrasilia, emFerias, erroDeAgendamento, formatarHora, menorHorarioDeEntrega, minutosEmBrasilia, textoDias, textoHorario, textoPausa, textoPeriodo } from '@/lib/funcionamento'
 import type { Funcionamento } from '@/types/types'
 
 const base: Funcionamento = {
@@ -11,6 +11,8 @@ const base: Funcionamento = {
   aberto: true,
   motivoFechado: null,
   entregaHoje: true,
+  pausaEntrega: null,
+  entregaImediata: true,
   ferias: null,
 }
 
@@ -50,11 +52,34 @@ describe('funcionamento (cliente)', () => {
   })
 
   it('sem entrega hoje: recusa entrega agendada para hoje, aceita outro dia e retirada', () => {
-    const semEntrega = { ...base, entregaHoje: false }
+    const semEntrega = { ...base, entregaHoje: false, pausaEntrega: { de: null, ate: null } }
     const agora = em('2026-11-03T12:00:00')
     expect(erroDeAgendamento(semEntrega, 'ENTREGA', em('2026-11-03T16:00:00'), agora)).toMatch(/Hoje não estamos fazendo entregas/)
     expect(erroDeAgendamento(semEntrega, 'ENTREGA', em('2026-11-04T10:00:00'), agora)).toBeUndefined()
     expect(erroDeAgendamento(semEntrega, 'RETIRADA', em('2026-11-03T16:00:00'), agora)).toBeUndefined()
+  })
+})
+
+describe('pausa de entrega (cliente)', () => {
+  const agora = em('2026-11-03T10:00:00')
+  const ate15 = { ...base, entregaHoje: false, pausaEntrega: { de: null, ate: '15:00' } }
+
+  it('recusa só a entrega agendada dentro da pausa (fim exclusivo)', () => {
+    expect(erroDeAgendamento(ate15, 'ENTREGA', em('2026-11-03T14:59:00'), agora)).toMatch(/a partir das 15h/)
+    expect(erroDeAgendamento(ate15, 'ENTREGA', em('2026-11-03T15:00:00'), agora)).toBeUndefined()
+    expect(erroDeAgendamento(ate15, 'RETIRADA', em('2026-11-03T11:00:00'), agora)).toBeUndefined()
+    expect(erroDeAgendamento(ate15, 'ENTREGA', em('2026-11-04T09:00:00'), agora)).toBeUndefined()
+  })
+
+  it('menor horário do agendamento: fim da pausa, amanhã ou agora', () => {
+    expect(menorHorarioDeEntrega(ate15.pausaEntrega, agora)).toEqual(em('2026-11-03T15:00:00'))
+    expect(menorHorarioDeEntrega({ de: null, ate: null }, agora)).toEqual(em('2026-11-04T00:00:00'))
+    expect(menorHorarioDeEntrega({ de: '16:00', ate: null }, agora)).toEqual(agora)
+  })
+
+  it('texto da pausa', () => {
+    expect(textoPausa({ de: '11:00', ate: '14:00' })).toBe('Hoje não faremos entregas das 11h às 14h.')
+    expect(textoPausa({ de: '16:30', ate: null })).toBe('Hoje as entregas vão só até as 16h30.')
   })
 })
 
