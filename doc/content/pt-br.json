@@ -4,8 +4,8 @@
     "version": "1.0.0",
     "language": "pt-br",
     "languageName": "Português",
-    "generatedAt": "2026-11-16",
-    "sourceCommit": "1cbebe9",
+    "generatedAt": "2026-12-02",
+    "sourceCommit": "6d735c1",
     "repository": "https://github.com/evelyndsl/sabordemae"
   },
   "ui": {
@@ -54,7 +54,7 @@
         {
           "type": "list",
           "items": [
-            "**Cliente final:** pede em `/pedido` e acompanha em `/pedido/:codigo`.",
+            "**Cliente final:** pede em `/pedido`, acompanha em `/pedido/:codigo` e consulta os documentos legais (`/termos-de-uso`, `/politica-de-privacidade`, `/politica-de-cookies`).",
             "**Lojista (admin):** usa o painel em `/admin`.",
             "**Quem desenvolve:** API em `api/` e front em `web/`."
           ]
@@ -81,7 +81,7 @@
             },
             {
               "title": "Funcionamento",
-              "text": "Horário diário, dias de atendimento, “fechado” manual e entrega desligada só por um dia."
+              "text": "Horário diário, dias de atendimento, “fechado” manual, férias e pausa de entrega no dia (inteiro ou por período)."
             },
             {
               "title": "Bebidas",
@@ -94,6 +94,14 @@
             {
               "title": "Aviso de novo pedido",
               "text": "Som no painel (consulta a cada 20 s) e push opcional pelo ntfy."
+            },
+            {
+              "title": "Status automáticos",
+              "text": "Pedidos agendados (dinheiro ou cartão) viram “Pedido recebido”; os que já saíram são finalizados todo dia às 23h."
+            },
+            {
+              "title": "Privacidade (LGPD)",
+              "text": "Páginas legais, aviso de armazenamento local e dados do cliente lembrados no aparelho só com consentimento."
             }
           ]
         },
@@ -110,7 +118,7 @@
           "type": "callout",
           "variant": "info",
           "title": "Sobre esta documentação",
-          "text": "Atualizada até o commit `1cbebe9` da branch `feat/8-feature-criar-secao-para-bebidas` (bebidas, validação de celular, nova suíte de testes e deploy da API pelo GitHub Actions), **mais** a alteração ainda não commitada de `.github/workflows/api-tests.yml`."
+          "text": "Atualizada até o commit `6d735c1` da branch `update/novo-status-do-pedido` (LGPD, férias, pausa de entrega por horário, finalização automática e o status “Pedido recebido”). Esta documentação também é publicada em <https://sabordemae-doc.vercel.app/>."
         },
         {
           "type": "callout",
@@ -337,6 +345,7 @@
           "type": "list",
           "items": [
             "**Vercel:** dois projetos (API e web). A API roda como função serverless.",
+            "**Vercel Cron:** uma vez por dia chama a API para finalizar os pedidos que já saíram.",
             "**Neon:** PostgreSQL. String direta para migrations, string `-pooler` para a API serverless.",
             "**GitHub Actions:** testes da API e do web a cada push/PR.",
             "**ntfy** (opcional): push de novo pedido no celular do lojista."
@@ -357,7 +366,7 @@
         },
         {
           "type": "mermaid",
-          "code": "flowchart LR\n  C[\"Cliente (navegador)\"] -->|HTTPS| W[\"Web: React + Vite (Vercel)\"]\n  L[\"Lojista (navegador)\"] -->|HTTPS| W\n  W -->|\"JSON + JWT do admin\"| A[\"API: Fastify (Vercel serverless)\"]\n  A -->|Prisma| D[(\"PostgreSQL - Neon\")]\n  A -.->|\"aviso opcional\"| N[\"ntfy.sh\"]\n  C -.->|\"comprovante Pix\"| WA[\"WhatsApp da loja\"]",
+          "code": "flowchart LR\n  C[\"Cliente (navegador)\"] -->|HTTPS| W[\"Web: React + Vite (Vercel)\"]\n  L[\"Lojista (navegador)\"] -->|HTTPS| W\n  W -->|\"JSON + JWT do admin\"| A[\"API: Fastify (Vercel serverless)\"]\n  VC[\"Vercel Cron\"] -->|\"23h, com CRON_SECRET\"| A\n  A -->|Prisma| D[(\"PostgreSQL - Neon\")]\n  A -.->|\"aviso opcional\"| N[\"ntfy.sh\"]\n  C -.->|\"comprovante Pix\"| WA[\"WhatsApp da loja\"]",
           "caption": "Componentes e integrações. As setas tracejadas são opcionais ou manuais."
         },
         {
@@ -386,7 +395,7 @@
             [
               "Rotas",
               "`src/routes/`",
-              "Define endpoints e schemas. `admin/` aplica o hook de autenticação a tudo dentro dele."
+              "Define endpoints e schemas. `admin/` aplica o hook de autenticação a tudo dentro dele. `cron.ts` atende o Vercel Cron, protegido por `CRON_SECRET`."
             ],
             [
               "Schemas",
@@ -428,6 +437,7 @@
             "`lib/api.ts`: **todo** acesso à API passa por aqui; guarda o token do admin no `localStorage` e trata 401.",
             "`hooks/`: `useFetch` (com polling opcional), `useSave`, `useStatusUpdate`, `useNewOrderAlerts`.",
             "`lib/`: regras que espelham a API só para avisar o cliente antes de enviar (preço, prazo do Pix, funcionamento).",
+            "`lib/consentimento.ts` e `lib/dados-cliente.ts`: escolha do cliente no aviso de armazenamento e dados lembrados no `localStorage`.",
             "`context/`: autenticação do admin (`auth.tsx`) e marca/tema (`brand.tsx`)."
           ]
         },
@@ -466,11 +476,15 @@
         },
         {
           "type": "paragraph",
-          "text": "O caminho depende da forma de pagamento (Pix tem duas etapas a mais) e do tipo (entrega passa por “em rota”, retirada por “pronto para retirada”). O admin pode **voltar uma etapa** para corrigir um clique errado, mas não usar uma etapa que não existe para aquele pedido."
+          "text": "O caminho depende da forma de pagamento (Pix tem duas etapas a mais) e do tipo (entrega passa por “em rota”, retirada por “pronto para retirada”). O admin pode **voltar uma etapa** para corrigir um clique errado, mas não usar uma etapa que não existe para aquele pedido. Pedidos **agendados** pagos com dinheiro ou cartão têm ainda a etapa `PEDIDO_RECEBIDO`."
         },
         {
           "type": "mermaid",
-          "code": "flowchart LR\n  subgraph SP[\"Pix\"]\n    AP[\"AGUARDANDO_PAGAMENTO\"] --> PA[\"PAGAMENTO_APROVADO\"] --> EP1[\"EM_PRODUCAO\"]\n  end\n  subgraph SO[\"Dinheiro ou cartão\"]\n    AG[\"AGUARDANDO\"] --> EP2[\"EM_PRODUCAO\"]\n  end\n  EP1 --> S{\"Tipo\"}\n  EP2 --> S\n  S -->|ENTREGA| ER[\"EM_ROTA_ENTREGA\"] --> F[\"FINALIZADO\"]\n  S -->|RETIRADA| PR[\"PRONTO_RETIRADA\"] --> F"
+          "code": "flowchart LR\n  subgraph SP[\"Pix\"]\n    AP[\"AGUARDANDO_PAGAMENTO\"] --> PA[\"PAGAMENTO_APROVADO\"] --> EP1[\"EM_PRODUCAO\"]\n  end\n  subgraph SO[\"Dinheiro ou cartão\"]\n    AG[\"AGUARDANDO\"] -->|\"agendado, após 1 min\"| RB[\"PEDIDO_RECEBIDO\"] --> EP2[\"EM_PRODUCAO\"]\n    AG -->|\"sem horário\"| EP2\n  end\n  EP1 --> S{\"Tipo\"}\n  EP2 --> S\n  S -->|ENTREGA| ER[\"EM_ROTA_ENTREGA\"] --> F[\"FINALIZADO\"]\n  S -->|RETIRADA| PR[\"PRONTO_RETIRADA\"] --> F"
+        },
+        {
+          "type": "paragraph",
+          "text": "Duas mudanças acontecem sem clique: `AGUARDANDO` → `PEDIDO_RECEBIDO` (pedidos agendados) e, às 23h, `EM_ROTA_ENTREGA` ou `PRONTO_RETIRADA` → `FINALIZADO`. Detalhes em [Regras de negócio](#/regras-de-negocio)."
         },
         {
           "type": "heading",
@@ -489,7 +503,7 @@
         {
           "type": "list",
           "items": [
-            "**No painel:** `useNewOrderAlerts` consulta `GET /pedidos` a cada 20 s; a primeira consulta só memoriza os pedidos existentes, as seguintes tocam um som e mostram até 5 avisos para códigos novos.",
+            "**No painel:** `useNewOrderAlerts` consulta `GET /pedidos` a cada 20 s; a primeira consulta só memoriza os pedidos existentes, as seguintes tocam um som e mostram até 5 avisos para códigos novos. Cada aviso some sozinho depois de 10 s.",
             "**No celular (opcional):** com `NTFY_TOPIC` definido, a API publica no ntfy ao criar o pedido (tempo limite de 3 s; falha nunca derruba o pedido). A mensagem não leva dados pessoais."
           ]
         }
@@ -508,7 +522,7 @@
         },
         {
           "type": "mermaid",
-          "code": "erDiagram\n  PEDIDO ||--|{ ITEM_PEDIDO : itens\n  SABOR |o--o{ ITEM_PEDIDO : sabor\n  PEDIDO ||--o{ ITEM_BEBIDA : bebidas\n  PEDIDO {\n    uuid id PK\n    string codigo UK\n    string nomeCliente\n    string telefone\n    enum tipoEntrega\n    enum formaPagamento\n    enum status\n    int quantidadeTotal\n    decimal total\n    datetime horarioAgendado\n    datetime criadoEm\n  }\n  ITEM_PEDIDO {\n    int id PK\n    uuid pedidoId FK\n    int saborId FK\n    int quantidade\n  }\n  SABOR {\n    int id PK\n    string nome UK\n    boolean ativo\n  }\n  FAIXA_PRECO {\n    int id PK\n    int quantidade UK\n    decimal valor\n  }\n  CONFIGURACAO {\n    int id PK\n    int tempoPreparoMinimoMin\n    decimal taxaEntregaAte49\n    string chavePix\n    string horarioAbertura\n    string nomeMarca\n    json cores\n  }\n  BEBIDA {\n    int id PK\n    string nome\n    decimal preco\n    boolean ativo\n    bytes fotoDados\n  }\n  ITEM_BEBIDA {\n    int id PK\n    uuid pedidoId FK\n    string nome\n    decimal valorUnitario\n    int quantidade\n  }\n  ADMIN_USER {\n    int id PK\n    string usuario UK\n    string senhaHash\n  }"
+          "code": "erDiagram\n  PEDIDO ||--|{ ITEM_PEDIDO : itens\n  SABOR |o--o{ ITEM_PEDIDO : sabor\n  PEDIDO ||--o{ ITEM_BEBIDA : bebidas\n  PEDIDO {\n    uuid id PK\n    string codigo UK\n    string nomeCliente\n    string telefone\n    enum tipoEntrega\n    enum formaPagamento\n    enum status\n    int quantidadeTotal\n    decimal total\n    datetime horarioAgendado\n    datetime recebidoEm\n    datetime criadoEm\n  }\n  ITEM_PEDIDO {\n    int id PK\n    uuid pedidoId FK\n    int saborId FK\n    int quantidade\n  }\n  SABOR {\n    int id PK\n    string nome UK\n    boolean ativo\n  }\n  FAIXA_PRECO {\n    int id PK\n    int quantidade UK\n    decimal valor\n  }\n  CONFIGURACAO {\n    int id PK\n    int tempoPreparoMinimoMin\n    decimal taxaEntregaAte49\n    string chavePix\n    string horarioAbertura\n    string feriasInicio\n    string feriasFim\n    string nomeMarca\n    json cores\n  }\n  BEBIDA {\n    int id PK\n    string nome\n    decimal preco\n    boolean ativo\n    bytes fotoDados\n  }\n  ITEM_BEBIDA {\n    int id PK\n    uuid pedidoId FK\n    string nome\n    decimal valorUnitario\n    int quantidade\n  }\n  ADMIN_USER {\n    int id PK\n    string usuario UK\n    string senhaHash\n  }"
         },
         {
           "type": "paragraph",
@@ -576,6 +590,11 @@
               "`status`",
               "enum StatusPedido",
               "Inicia em `AGUARDANDO_PAGAMENTO` (Pix) ou `AGUARDANDO`."
+            ],
+            [
+              "`recebidoEm`",
+              "timestamp",
+              "Quando o pedido passou sozinho para `PEDIDO_RECEBIDO`. Preenchido = não passa de novo."
             ],
             [
               "`quantidadeTotal`, `subtotal`, `taxaEntrega`, `total`",
@@ -687,7 +706,7 @@
             ],
             [
               "Funcionamento",
-              "`horarioAbertura`, `horarioFechamento`, `estabelecimentoFechado`, `diasAtendimento`, `entregaSuspensaEm`, `enderecoRetirada`"
+              "`horarioAbertura`, `horarioFechamento`, `estabelecimentoFechado`, `diasAtendimento`, `entregaSuspensaEm`, `entregaSuspensaDe`, `entregaSuspensaAte`, `feriasInicio`, `feriasFim`, `enderecoRetirada`"
             ],
             [
               "Marca",
@@ -721,7 +740,7 @@
             ],
             [
               "`StatusPedido`",
-              "`AGUARDANDO_PAGAMENTO`, `PAGAMENTO_APROVADO`, `AGUARDANDO`, `EM_PRODUCAO`, `EM_ROTA_ENTREGA`, `PRONTO_RETIRADA`, `FINALIZADO`"
+              "`AGUARDANDO_PAGAMENTO`, `PAGAMENTO_APROVADO`, `AGUARDANDO`, `PEDIDO_RECEBIDO`, `EM_PRODUCAO`, `EM_ROTA_ENTREGA`, `PRONTO_RETIRADA`, `FINALIZADO`"
             ]
           ]
         },
@@ -732,7 +751,7 @@
         },
         {
           "type": "paragraph",
-          "text": "Ficam em `api/prisma/migrations/` (de `20261027182308_init` a `20261116120000_itens_bebida`). Em produção use `npm run db:deploy`; `npm run db:migrate` cria uma **nova** migration e só serve em desenvolvimento."
+          "text": "Ficam em `api/prisma/migrations/` (de `20261027182308_init` a `20261202180000_status_pedido_recebido`). Em produção use `npm run db:deploy`; `npm run db:migrate` cria uma **nova** migration e só serve em desenvolvimento."
         },
         {
           "type": "callout",
@@ -861,7 +880,7 @@
               "GET",
               "`/funcionamento`",
               "público",
-              "Horário, dias, aberto agora e entrega de hoje."
+              "Horário, dias, aberto agora, pausa de entrega e férias."
             ],
             [
               "GET",
@@ -904,6 +923,12 @@
               "`/auth/login`",
               "público (5/min)",
               "Devolve o token JWT."
+            ],
+            [
+              "GET",
+              "`/cron/finalizar-pedidos`",
+              "`CRON_SECRET`",
+              "Finaliza os pedidos que já saíram; chamada pelo Vercel Cron."
             ],
             [
               "GET",
@@ -951,7 +976,13 @@
               "PUT",
               "`/funcionamento`",
               "admin",
-              "Horário, dias, fechado e entrega de hoje."
+              "Horário, dias, fechado e pausa de entrega de hoje."
+            ],
+            [
+              "PUT",
+              "`/ferias`",
+              "admin",
+              "Define ou remove o período de férias."
             ],
             [
               "PUT",
@@ -1083,7 +1114,7 @@
             [
               "`pontoReferencia`",
               "string",
-              "Opcional, até 200. Só vale na entrega."
+              "Opcional, até 200. Só vale na entrega. **Obrigatório quando o número é “S/N”.**"
             ],
             [
               "`observacao`",
@@ -1137,7 +1168,7 @@
             ],
             [
               "400",
-              "Dados inválidos; estabelecimento fechado, fora do horário ou sem entrega no dia; sabor ou bebida indisponível; bebida não escolhida (quando há bebidas à venda); troco menor que o total."
+              "Dados inválidos; estabelecimento fechado, fora do horário ou sem entrega no dia; sabor ou bebida indisponível; bebida não escolhida (quando há bebidas à venda); troco menor que o total. Também: férias (hoje ou na data agendada), entrega dentro de uma pausa e número “S/N” sem ponto de referência."
             ],
             [
               "429",
@@ -1152,7 +1183,7 @@
         },
         {
           "type": "paragraph",
-          "text": "Devolve o pedido (mesmo formato do `201` acima, **sem** `telefone`). O código é normalizado para maiúsculas e deve ter 8 caracteres."
+          "text": "Devolve o pedido (mesmo formato do `201` acima, **sem** `telefone`). O código é normalizado para maiúsculas e deve ter 8 caracteres. Antes de responder, a API aplica a virada automática para `PEDIDO_RECEBIDO` (o mesmo vale para `GET /pedidos` e `PUT /pedido/:codigo/status`)."
         },
         {
           "type": "table",
@@ -1247,6 +1278,7 @@
           "type": "list",
           "items": [
             "Aceita só etapas que existem para aquele pedido (ver [Fluxos principais](#/fluxos)). `CANCELADO` não existe.",
+            "`PEDIDO_RECEBIDO` só existe para pedidos **agendados** pagos com dinheiro ou cartão; nos demais, `400`.",
             "Voltar uma etapa é permitido; repetir o status atual também.",
             "`404` se o código não existir; `400` se a etapa não existe para o tipo/pagamento."
           ]
@@ -1316,11 +1348,15 @@
             ],
             [
               "`GET /funcionamento`",
-              "`{ horarioAbertura, horarioFechamento, diasAtendimento, enderecoRetirada, estabelecimentoFechado, aberto, motivoFechado, entregaHoje }`"
+              "`{ horarioAbertura, horarioFechamento, diasAtendimento, enderecoRetirada, estabelecimentoFechado, aberto, motivoFechado, entregaHoje, pausaEntrega, entregaImediata, ferias }`. `motivoFechado`: `FECHADO_MANUAL`, `FERIAS`, `FORA_DO_HORARIO` ou `null`."
             ],
             [
               "`PUT /funcionamento`",
-              "`{ horarioAbertura, horarioFechamento, estabelecimentoFechado, entregaHoje, diasAtendimento? }`: sempre o estado completo. Horários `HH:MM` ou `null` nos dois; ao menos 1 dia."
+              "`{ horarioAbertura, horarioFechamento, estabelecimentoFechado, entregaHoje, pausaEntrega?, diasAtendimento? }`: sempre o estado completo. Horários `HH:MM` ou `null` nos dois; ao menos 1 dia. `pausaEntrega: { de, ate }` só vale com `entregaHoje: false` (ausente = o dia todo); `ate` deve ser depois de `de`."
+            ],
+            [
+              "`PUT /ferias`",
+              "`{ inicio, fim }` em `AAAA-MM-DD`; os dois `null` removem. `fim` não pode ser antes de `inicio` nem estar no passado. Responde como `GET /funcionamento`."
             ],
             [
               "`PUT /endereco-retirada`",
@@ -1337,6 +1373,10 @@
             [
               "`PATCH /sabores/:id`",
               "`{ nome?, ativo? }` (ao menos um; senão `400`). `404` se o id não existir."
+            ],
+            [
+              "`GET /cron/finalizar-pedidos`",
+              "Exige `Authorization: Bearer <CRON_SECRET>`. Responde `{ finalizados }`; sem o segredo correto (ou sem `CRON_SECRET` configurado), `401`."
             ]
           ]
         },
@@ -1514,6 +1554,7 @@
             "**Misto:** `sabores` vazio. A resposta traz um único item `{ sabor: \"Misto\", quantidade }` e, no banco, `saborId` nulo.",
             "**Com quantidade por sabor:** a soma deve ser exatamente a quantidade do pedido.",
             "**Só os sabores, sem quantidade:** a loja divide as unidades; cada item volta com `quantidade: null`.",
+            "No painel, quando o cliente só escolheu os sabores, aparece quantas unidades vão de cada um (e a sobra a distribuir).",
             "Misturar itens com e sem quantidade, repetir um sabor, ou usar sabor inexistente/desativado é recusado (400).",
             "Origem: `schemas/pedido.ts`, `services/pedidos.ts`."
           ]
@@ -1543,6 +1584,7 @@
           "type": "list",
           "items": [
             "Entrega exige `endereco` (5–300), `numero` (até 20, aceita “S/N”) e `bairro` (até 100). Texto em branco conta como não informado.",
+            "Número `S/N` (opção “Sem número” no formulário) torna o `pontoReferencia` **obrigatório**.",
             "Em retirada, `endereco`, `numero`, `bairro` e `pontoReferencia` são ignorados e gravados como `null`. O endereço da loja (se configurado) é copiado para `enderecoRetirada`.",
             "Pedidos antigos podem ter número e bairro dentro de `endereco`."
           ]
@@ -1569,6 +1611,20 @@
         },
         {
           "type": "heading",
+          "id": "status-automatico",
+          "text": "Mudanças automáticas de status"
+        },
+        {
+          "type": "list",
+          "items": [
+            "**Pedido recebido:** pedido **agendado** pago com dinheiro ou cartão passa de `AGUARDANDO` para `PEDIDO_RECEBIDO` **1 minuto** depois de feito. Pedidos “assim que ficar pronto” e com Pix não têm esse status.",
+            "A mudança é gravada na primeira consulta depois do prazo, então na tela pode levar mais alguns segundos. Acontece uma única vez (`recebidoEm`): se o admin voltar para `AGUARDANDO`, fica assim.",
+            "**Finalização diária:** às 23h (Brasília), pedidos em `EM_ROTA_ENTREGA` ou `PRONTO_RETIRADA` passam para `FINALIZADO`. Os demais não mudam.",
+            "Origem: `services/pedidos.ts`, `routes/cron.ts`, `api/vercel.json`."
+          ]
+        },
+        {
+          "type": "heading",
           "id": "funcionamento-regra",
           "text": "Funcionamento"
         },
@@ -1583,7 +1639,8 @@
             "**Dias de atendimento:** 0 = domingo … 6 = sábado. Dia fora da lista = fechado o dia todo. Ao menos um dia.",
             "**Estabelecimento fechado:** chave manual que fecha de vez, independente do horário, até ser desligada. **Nenhum** pedido é aceito, nem os agendados.",
             "**Fora do horário:** pedido sem `horarioAgendado` é recusado; o cliente pode agendar para dentro do atendimento. Todo `horarioAgendado` precisa cair dentro do atendimento.",
-            "**Entrega do dia:** `entregaHoje: false` guarda o dia em `entregaSuspensaEm`, então a chave volta a ligar sozinha à meia-noite. Hoje só retirada: entrega imediata ou agendada para hoje é recusada; entrega agendada para outro dia é aceita.",
+            "**Férias:** do primeiro ao último dia, inclusive (`PUT /ferias`). Durante o período **nenhum** pedido é aceito; antes dele, não dá para agendar para um dia dentro dele. A página de pedido mostra uma faixa de aviso desde que as datas são salvas. Passado o último dia, tudo volta sozinho.",
+            "**Pausa de entrega:** com `entregaHoje: false`, o admin pausa a entrega só hoje, o dia todo ou num período (`pausaEntrega: { de, ate }`; `de` nulo = desde o começo do dia, `ate` nulo = até o fim). Início inclusivo, fim exclusivo. Entrega agendada para dentro da pausa é recusada; fora dela, ou em outro dia, é aceita. “Assim que ficar pronto” é recusado durante a pausa e quando o tempo máximo de preparo a alcançaria (`entregaImediata: false`). Passado o fim, ou à meia-noite, volta ao normal. Pedidos já feitos não mudam.",
             "O front espelha as regras (`web/src/lib/funcionamento.ts`) só para avisar antes de enviar; a decisão é sempre da API."
           ]
         },
@@ -1683,6 +1740,12 @@
               "gerado com `crypto.randomBytes(48)`"
             ],
             [
+              "`CRON_SECRET`",
+              "em produção",
+              "Segredo de `GET /cron/finalizar-pedidos`, mínimo de 16 caracteres. Sem ele a rota responde 401 e os pedidos não são finalizados automaticamente.",
+              "`<segredo-longo-e-aleatorio>`"
+            ],
+            [
               "`WEB_URL`",
               "não",
               "Única origem liberada no CORS, sem barra no final. **Em produção, a URL do front.**",
@@ -1734,7 +1797,7 @@
         },
         {
           "type": "paragraph",
-          "text": "`NTFY_TOPIC`, `NTFY_SERVER` e `SEED_SOBRESCREVER` são lidos direto de `process.env`, fora do schema de validação em `src/lib/env.ts` (que valida `NODE_ENV`, `PORT`, `WEB_URL`, `DATABASE_URL` e `JWT_SECRET`)."
+          "text": "`NTFY_TOPIC`, `NTFY_SERVER` e `SEED_SOBRESCREVER` são lidos direto de `process.env`, fora do schema de validação em `src/lib/env.ts` (que valida `NODE_ENV`, `PORT`, `WEB_URL`, `DATABASE_URL`, `JWT_SECRET` e `CRON_SECRET`)."
         },
         {
           "type": "code",
@@ -1964,6 +2027,22 @@
               "Validação do celular do cliente."
             ],
             [
+              "`ferias.test.ts`",
+              "Regra de férias e `PUT /ferias`."
+            ],
+            [
+              "`pausa-entrega.test.ts`",
+              "Pausa de entrega por horário."
+            ],
+            [
+              "`finalizacao.test.ts`",
+              "Finalização diária e proteção da rota do cron."
+            ],
+            [
+              "`pedido-recebido.test.ts`",
+              "Status automático `PEDIDO_RECEBIDO`."
+            ],
+            [
               "`helpers.ts`",
               "Utilitários compartilhados."
             ]
@@ -1988,7 +2067,7 @@
         },
         {
           "type": "paragraph",
-          "text": "Testam as regras puras de `src/lib/` (prévia de preço, prazo do Pix, funcionamento, formatação e máscaras, logo, tema e detecção de novos pedidos), em `src/tests/*.test.ts`. Não usam rede nem banco (`environment: node`)."
+          "text": "Testam as regras puras de `src/lib/` (prévia de preço, prazo do Pix, funcionamento, formatação e máscaras, logo, tema e detecção de novos pedidos), em `src/tests/*.test.ts`. Não usam rede nem banco (`environment: node`). Também cobrem o consentimento e os dados lembrados do cliente."
         },
         {
           "type": "heading",
@@ -2186,8 +2265,8 @@
           "type": "list",
           "ordered": true,
           "items": [
-            "Crie um projeto na Vercel apontando para o repositório com **Root Directory = `api`**. A Vercel usa `src/index.ts`, que exporta o handler. O `api/vercel.json` só desliga o deploy automático da branch `main` (veja “Deploy da API pelo GitHub Actions”).",
-            "Defina `DATABASE_URL` (string `-pooler`), `JWT_SECRET` e `WEB_URL` (URL do front em produção). Opcional: `NTFY_TOPIC`.",
+            "Crie um projeto na Vercel apontando para o repositório com **Root Directory = `api`**. A Vercel usa `src/index.ts`, que exporta o handler. O `api/vercel.json` desliga o deploy automático da branch `main` e agenda o cron diário (veja “Deploy da API pelo GitHub Actions”).",
+            "Defina `DATABASE_URL` (string `-pooler`), `JWT_SECRET`, `CRON_SECRET` e `WEB_URL` (URL do front em produção). Opcional: `NTFY_TOPIC`.",
             "Na primeira vez, aplique migrations e seed no banco de produção na mão — a Vercel **não** faz isso (depois, as migrations passam a ser aplicadas pelo GitHub Actions; o seed continua manual):"
           ]
         },
@@ -2251,7 +2330,8 @@
             "**Migration antes do código:** sempre aplique a migration **antes** de publicar um código que dependa dela. O workflow `api-migrations.yml` garante essa ordem na API.",
             "**Rate limit aproximado:** o limite (`/pedido`: 10/min, `/auth/login`: 5/min) fica na memória de cada instância; em serverless ele é aproximado.",
             "**CORS de uma origem:** URLs de preview da Vercel (outro domínio) não funcionam com a API de produção.",
-            "**`trustProxy`:** ligado, para o rate limit usar o IP real do `x-forwarded-for` atrás da Vercel."
+            "**`trustProxy`:** ligado, para o rate limit usar o IP real do `x-forwarded-for` atrás da Vercel.",
+            "**Cron diário:** `api/vercel.json` agenda `GET /cron/finalizar-pedidos` em `0 2 * * *` (UTC, 23h em Brasília). Só roda no deploy de produção; no plano Hobby pode executar em qualquer momento dentro da hora. Localmente, chame a rota manualmente."
           ]
         },
         {
@@ -2308,6 +2388,10 @@
               "`POST /pedido`: 10/min; `POST /auth/login`: 5/min (por IP, em memória)."
             ],
             [
+              "Cron",
+              "`GET /cron/finalizar-pedidos` exige `CRON_SECRET`, comparado em tempo constante; sem a variável, a rota fica fechada."
+            ],
+            [
               "Validação",
               "Todo body/query/params passa por Zod; preço sempre recalculado no servidor."
             ],
@@ -2340,14 +2424,16 @@
             "O cliente informa nome, telefone e (na entrega) endereço. Esses dados ficam na tabela `Pedido`.",
             "`GET /pedido/:codigo` é público para quem tem o código, mas **não** devolve o telefone. Só o admin vê o contato.",
             "O aviso do ntfy **não** leva dados pessoais (só código, quantidade, tipo e total), porque o tópico do servidor público é aberto a quem souber o nome.",
-            "O admin pode excluir um pedido definitivamente (`DELETE /pedido/:codigo`)."
+            "O admin pode excluir um pedido definitivamente (`DELETE /pedido/:codigo`).",
+            "O site tem **Termos de uso**, **Política de privacidade** e **Política de cookies**, com links no rodapé.",
+            "O app não usa cookies de rastreamento. Só com consentimento, nome, telefone e endereço (com ponto de referência) são lembrados no `localStorage` do aparelho; pagamento, troco e observação nunca são guardados. Recusar apaga o que estava salvo."
           ]
         },
         {
           "type": "callout",
           "variant": "warning",
           "title": "A confirmar",
-          "text": "A confirmar: não há política de privacidade, prazo de retenção de pedidos nem `SECURITY.md` com canal para reportar vulnerabilidades no repositório. Defina com o responsável pelo projeto (provavelmente relevante pela LGPD)."
+          "text": "A confirmar: a política de privacidade não define um prazo concreto de retenção dos pedidos, e o repositório não tem `SECURITY.md` com canal para reportar vulnerabilidades."
         },
         {
           "type": "callout",
@@ -2435,6 +2521,16 @@
               "Sem som de novo pedido no painel",
               "Navegadores só liberam áudio após uma interação, ou o som está desligado.",
               "Clique em qualquer lugar da página e confira o botão de som."
+            ],
+            [
+              "Pedidos não são finalizados às 23h",
+              "`CRON_SECRET` ausente na Vercel, ou o ambiente não é o deploy de produção.",
+              "Defina a variável, publique de novo e confira o log do cron."
+            ],
+            [
+              "Erro ao consultar pedidos depois de atualizar o código",
+              "Migrations novas (férias, pausa de entrega, `recebidoEm`) não aplicadas.",
+              "Rode `npm run db:deploy` no banco correto e `npm run db:generate`."
             ]
           ]
         }
@@ -2568,6 +2664,32 @@
             "**Decisão:** o deploy automático da `main` é desligado só para a API (`api/vercel.json`); o workflow `api-migrations.yml` aplica `db:deploy` e depois chama um Deploy Hook da Vercel.",
             "**Consequência:** a ordem migrations → código é garantida e uma migration que falha impede a publicação; em troca, o deploy da API depende do GitHub Actions e de dois secrets."
           ]
+        },
+        {
+          "type": "heading",
+          "id": "adr-recebido",
+          "text": "ADR 10 — Status “Pedido recebido” aplicado na leitura"
+        },
+        {
+          "type": "list",
+          "items": [
+            "**Contexto:** a API é serverless, sem processo em segundo plano, e o cron do plano Hobby é diário.",
+            "**Decisão:** toda consulta ou troca de status atualiza antes os pedidos agendados que passaram de 1 minuto; `recebidoEm` garante que aconteça uma vez.",
+            "**Consequência:** sem infraestrutura extra, mas a leitura também escreve e o status só muda quando alguém consulta."
+          ]
+        },
+        {
+          "type": "heading",
+          "id": "adr-finalizacao",
+          "text": "ADR 11 — Finalização diária pelo Vercel Cron"
+        },
+        {
+          "type": "list",
+          "items": [
+            "**Contexto:** pedidos que já saíram ficavam abertos até um clique manual.",
+            "**Decisão:** um cron às 23h, com a loja já fechada, finaliza esses pedidos por uma rota protegida por `CRON_SECRET`.",
+            "**Consequência:** depende de uma variável a mais e só roda em produção."
+          ]
         }
       ]
     },
@@ -2641,8 +2763,8 @@
               "Chave manual do admin que recusa todos os pedidos."
             ],
             [
-              "Entrega de hoje",
-              "Chave que desliga a entrega só no dia atual."
+              "Pausa de entrega",
+              "Desliga a entrega só no dia atual, o dia todo ou num período."
             ],
             [
               "Admin / Lojista",
@@ -2655,6 +2777,18 @@
             [
               "ntfy",
               "Serviço de notificações push por tópico (opcional)."
+            ],
+            [
+              "Férias",
+              "Período em que a loja fica fechada e não aceita pedidos."
+            ],
+            [
+              "Pedido recebido",
+              "Status automático de pedidos agendados pagos com dinheiro ou cartão."
+            ],
+            [
+              "Finalização automática",
+              "Rotina das 23h que finaliza pedidos em rota ou prontos para retirada."
             ]
           ]
         }
