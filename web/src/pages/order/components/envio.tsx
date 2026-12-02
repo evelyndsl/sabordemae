@@ -2,7 +2,12 @@ import { CalendarClock, Clock, MapPin, Store, Truck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { QUANDO_PRONTO, formatPrice, toLocalInputValue } from "@/lib/format";
-import { pausaDoDiaTodo, textoPausa } from "@/lib/funcionamento";
+import {
+  erroDeAgendamento,
+  pausaDoDiaTodo,
+  textoPausa,
+  textoPeriodo,
+} from "@/lib/funcionamento";
 import type {
   Erros,
   Funcionamento,
@@ -64,6 +69,12 @@ const Envio = ({
 }: EnvioProps) => {
   const pausa = funcionamento.pausaEntrega;
   const semEntregaODiaTodo = !!pausa && pausaDoDiaTodo(pausa);
+  const { ferias } = funcionamento;
+  // Data bloqueada (férias, fora do atendimento ou entrega pausada): avisa já na escolha, sem esperar o envio.
+  const erroHorario =
+    (horario
+      ? erroDeAgendamento(funcionamento, tipo, new Date(horario))
+      : undefined) ?? erros.horarioAgendado;
 
   return (
     <section className="section">
@@ -249,17 +260,21 @@ const Envio = ({
             value={horario}
             min={toLocalInputValue(menorHorario)}
             onChange={(e) => setHorario(e.target.value)}
-            aria-invalid={!!erros.horarioAgendado}
+            aria-invalid={!!erroHorario}
           />
-          {erros.horarioAgendado ? (
-            <p className="field__error">{erros.horarioAgendado}</p>
+          {erroHorario ? (
+            <p role="alert" className="field__error">
+              {erroHorario}
+            </p>
           ) : (
             (horarioAtendimento ||
+              ferias ||
               (tipo === "ENTREGA" && pausa)) && (
               <p className="field__hint">
                 {[
                   horarioAtendimento &&
                     `Atendimento ${horarioAtendimento}.`,
+                  ferias && `Sem agendamentos ${textoPeriodo(ferias)} (férias).`,
                   tipo === "ENTREGA" &&
                     pausa &&
                     (semEntregaODiaTodo
