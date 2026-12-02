@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label'
 import { useFetch } from '@/hooks/use-fetch'
 import { useSave } from '@/hooks/use-save'
 import { api } from '@/lib/api'
-import { NOMES_DOS_DIAS, diaEmBrasilia, textoHorario, textoPeriodo } from '@/lib/funcionamento'
+import { NOMES_DOS_DIAS, diaEmBrasilia, minutosEmBrasilia, textoHorario, textoPausa, textoPeriodo } from '@/lib/funcionamento'
 import type { Funcionamento, SalvarFeriasBody, SalvarFuncionamentoBody } from '@/types/types'
 
 function situacaoTexto(f: Funcionamento) {
@@ -25,9 +25,67 @@ function corpoDe(salvo: Funcionamento, mudanca: Partial<SalvarFuncionamentoBody>
     horarioFechamento: salvo.horarioFechamento,
     estabelecimentoFechado: salvo.estabelecimentoFechado,
     entregaHoje: salvo.entregaHoje,
+    pausaEntrega: salvo.pausaEntrega,
     diasAtendimento: salvo.diasAtendimento,
     ...mudanca,
   }
+}
+
+// Horários da pausa de hoje. Campo vazio = desde o começo (ou até o fim) do dia.
+function HorariosDaPausa({ salvo, onSaved }: { salvo: Funcionamento; onSaved: (f: Funcionamento) => void }) {
+  const [de, setDe] = useState(salvo.pausaEntrega?.de ?? '')
+  const [ate, setAte] = useState(salvo.pausaEntrega?.ate ?? '')
+  const [erro, setErro] = useState('')
+  const save = useSave()
+
+  const preencher = (novoDe: string, novoAte: string) => {
+    setDe(novoDe)
+    setAte(novoAte)
+    save.reset()
+    setErro('')
+  }
+
+  const salvar = (novoDe: string, novoAte: string) => {
+    preencher(novoDe, novoAte)
+    return save.run(async () =>
+      onSaved(await api.salvarFuncionamento(corpoDe(salvo, { entregaHoje: false, pausaEntrega: { de: novoDe || null, ate: novoAte || null } }))),
+    )
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (ate && ate <= (de || '00:00')) return setErro('O fim da pausa deve ser depois do início.')
+    const agora = minutosEmBrasilia(new Date())
+    const [h, m] = ate.split(':').map(Number)
+    if (ate && h * 60 + m <= agora) return setErro('Esse horário de fim já passou.')
+    await salvar(de, ate)
+  }
+
+  return (
+    <form onSubmit={submit} className="pausa-entrega" noValidate>
+      <div className="field-pair">
+        <div className="field">
+          <Label htmlFor="pausa-de">Sem entrega das</Label>
+          <Input id="pausa-de" type="time" value={de} onChange={(e) => preencher(e.target.value, ate)} aria-invalid={!!erro} />
+        </div>
+        <div className="field">
+          <Label htmlFor="pausa-ate">Até</Label>
+          <Input id="pausa-ate" type="time" value={ate} onChange={(e) => preencher(de, e.target.value)} aria-invalid={!!erro} />
+        </div>
+      </div>
+      <p className="field__hint mt-2">
+        Deixe o primeiro campo vazio para pausar desde o começo do dia, e o segundo para pausar até o fim. Ex.: só até = 15:00
+        significa que as entregas começam às 15h.
+      </p>
+      {erro && <p className="field__error mt-2">{erro}</p>}
+      <div className="form-actions">
+        <Button type="submit" disabled={save.saving}>{save.saving ? 'Salvando...' : 'Salvar pausa'}</Button>
+        <Button type="button" variant="ghost" disabled={save.saving} onClick={() => void salvar('', '12:00')}>Só de manhã</Button>
+        <Button type="button" variant="ghost" disabled={save.saving} onClick={() => void salvar('', '')}>Dia todo</Button>
+        <FormStatus error={save.error} saved={save.saved} />
+      </div>
+    </form>
+  )
 }
 
 function Chaves({ salvo, onSaved }: { salvo: Funcionamento; onSaved: (f: Funcionamento) => void }) {
@@ -35,6 +93,8 @@ function Chaves({ salvo, onSaved }: { salvo: Funcionamento; onSaved: (f: Funcion
 
   const alterar = (mudanca: Partial<SalvarFuncionamentoBody>) =>
     save.run(async () => onSaved(await api.salvarFuncionamento(corpoDe(salvo, mudanca))))
+
+  const pausa = salvo.pausaEntrega
 
   return (
     <section className="section">
@@ -55,11 +115,13 @@ function Chaves({ salvo, onSaved }: { salvo: Funcionamento; onSaved: (f: Funcion
         <div>
           <Label htmlFor="entrega-hoje">Entrega hoje</Label>
           <p className="field__hint">
-            Desligado, hoje só tem retirada. O cliente ainda pode agendar entrega para outro dia. Volta a ligar sozinha amanhã.
+            Desligue para pausar a entrega hoje, o dia todo ou só num período. O cliente ainda pode agendar fora da pausa. Volta
+            a ligar sozinha quando a pausa termina ou no dia seguinte.
           </p>
         </div>
-        <Switch id="entrega-hoje" checked={salvo.entregaHoje} disabled={save.saving} onChange={(v) => alterar({ entregaHoje: v })} />
+        <Switch id="entrega-hoje" checked={salvo.entregaHoje} disabled={save.saving} onChange={(v) => alterar({ entregaHoje: v, pausaEntrega: null })} />
       </div>
+      {pausa && <HorariosDaPausa key={`${pausa.de}-${pausa.ate}`} salvo={salvo} onSaved={onSaved} />}
 
       <FormStatus error={save.error} saved={save.saved} />
     </section>
@@ -259,7 +321,7 @@ export default function FuncionamentoPage() {
             <p className="funcionamento-status__valor">{situacaoTexto(dados)}</p>
             <p className="funcionamento-status__detalhe">
               {textoHorario(dados) ? `Atendimento ${textoHorario(dados)}.` : 'Atendimento todos os dias, sem horário definido.'}{' '}
-              {dados.entregaHoje ? 'Entrega ligada hoje.' : 'Hoje só retirada.'}
+              {dados.pausaEntrega ? textoPausa(dados.pausaEntrega) : 'Entrega ligada hoje.'}
             </p>
           </div>
           <Chaves salvo={dados} onSaved={(f) => funcionamento.mutate(() => f)} />

@@ -7,7 +7,7 @@ import { diaEmBrasilia } from "./prazoPix.js";
 // Funcionamento do estabelecimento (tudo no horário de Brasília):
 // - horário de atendimento diário (abertura e fechamento; sem horário = sem restrição);
 // - "estabelecimento fechado": fecha de vez, até o admin desativar, independente do horário;
-// - entrega desligada só no dia vigente: o cliente ainda pode agendar entrega para outro dia;
+// - entrega pausada só no dia vigente, o dia todo ou num período: o cliente ainda pode agendar fora dele;
 // - férias: período (do primeiro ao último dia, inclusive) em que fica fechado. Passado o fim, volta sozinho.
 //
 // Regras para novos pedidos:
@@ -15,7 +15,8 @@ import { diaEmBrasilia } from "./prazoPix.js";
 // - antes das férias: não dá para agendar para um dia dentro delas;
 // - fora do horário: só pedidos agendados para dentro do horário de atendimento;
 // - sempre que houver horário definido, o horário agendado precisa cair dentro dele;
-// - entrega desligada hoje: entrega só com agendamento para outro dia.
+// - entrega pausada hoje: nada de entrega agendada para dentro da pausa, nem "assim que ficar pronto"
+//   se o tempo máximo de preparo alcançar a pausa.
 
 export type MotivoFechado = "FECHADO_MANUAL" | "FERIAS" | "FORA_DO_HORARIO";
 
@@ -24,6 +25,9 @@ export type DadosFuncionamento = {
   horarioFechamento: string | null;
   estabelecimentoFechado: boolean;
   entregaSuspensaEm: string | null;
+  entregaSuspensaDe?: string | null;
+  entregaSuspensaAte?: string | null;
+  tempoPreparoMaximoMin?: number;
   feriasInicio: string | null;
   feriasFim: string | null;
   // 0 = domingo ... 6 = sábado. Dia fora da lista = fechado o dia todo.
@@ -131,9 +135,33 @@ const formatarDia = (dia: string) => dia.split("-").reverse().join("/");
 const textoFerias = (config: DadosFuncionamento) =>
   `de ${formatarDia(config.feriasInicio!)} a ${formatarDia(config.feriasFim!)}`;
 
-/** A entrega só fica desligada no dia marcado; em qualquer outro dia está disponível. */
-export const entregaDisponivelNoDia = (config: DadosFuncionamento, data: Date) =>
-  config.entregaSuspensaEm !== diaEmBrasilia(data);
+export type PausaEntrega = { de: string | null; ate: string | null };
+
+/** Pausa do dia da data informada que ainda não terminou naquele momento; null quando não há. */
+function pausaPendente(config: DadosFuncionamento, data: Date): PausaEntrega | null {
+  if (config.entregaSuspensaEm !== diaEmBrasilia(data)) return null;
+  const pausa = { de: config.entregaSuspensaDe ?? null, ate: config.entregaSuspensaAte ?? null };
+  return pausa.ate && minutosNoDiaEmBrasilia(data) >= paraMinutos(pausa.ate) ? null : pausa;
+}
+
+/** Se a pausa já começou até `margemMin` minutos depois do momento informado (e ainda não terminou). */
+function alcancaPausa(config: DadosFuncionamento, data: Date, margemMin = 0) {
+  const pausa = pausaPendente(config, data);
+  return !!pausa && (!pausa.de || minutosNoDiaEmBrasilia(data) + margemMin >= paraMinutos(pausa.de));
+}
+
+/** O início da pausa é inclusivo e o fim é exclusivo (às 15:00 em ponto já entrega). */
+export const entregaDisponivelEm = (config: DadosFuncionamento, data: Date) => !alcancaPausa(config, data);
+
+/** "Assim que ficar pronto": o preparo não pode alcançar uma pausa. */
+const entregaImediataDisponivel = (config: DadosFuncionamento, agora: Date) =>
+  !alcancaPausa(config, agora, config.tempoPreparoMaximoMin ?? 0);
+
+function textoPausa({ de, ate }: PausaEntrega) {
+  if (de && ate) return `Hoje não fazemos entregas das ${de} às ${ate}.`;
+  if (ate) return `Hoje as entregas começam a partir das ${ate}.`;
+  return `Hoje as entregas vão só até as ${de}.`;
+}
 
 export function situacao(config: DadosFuncionamento, agora: Date) {
   const motivoFechado: MotivoFechado | null = config.estabelecimentoFechado
@@ -152,7 +180,10 @@ export function situacao(config: DadosFuncionamento, agora: Date) {
     estabelecimentoFechado: config.estabelecimentoFechado,
     aberto: motivoFechado === null,
     motivoFechado,
-    entregaHoje: entregaDisponivelNoDia(config, agora),
+    // false enquanto houver pausa hoje (em andamento ou marcada para mais tarde).
+    entregaHoje: pausaPendente(config, agora) === null,
+    pausaEntrega: pausaPendente(config, agora),
+    entregaImediata: entregaImediataDisponivel(config, agora),
     ferias: feriasVigentes(config, agora),
   };
 }
@@ -196,14 +227,24 @@ export function validarPedidoNoFuncionamento(
   }
 
   if (tipoEntrega === TipoEntrega.ENTREGA) {
-    const dia = horarioAgendado ?? agora;
-    if (!entregaDisponivelNoDia(config, dia)) {
+    const disponivel = horarioAgendado
+      ? entregaDisponivelEm(config, horarioAgendado)
+      : entregaImediataDisponivel(config, agora);
+    if (disponivel) return;
+
+    const pausa = pausaPendente(config, horarioAgendado ?? agora)!;
+    if (!pausa.de && !pausa.ate) {
       throw new RegraDeNegocioError(
         horarioAgendado
           ? "Hoje não estamos fazendo entregas. Agende a entrega para outro dia ou escolha retirada."
           : "Hoje estamos apenas com retirada. Escolha retirada ou agende a entrega para outro dia.",
       );
     }
+    throw new RegraDeNegocioError(
+      horarioAgendado
+        ? `${textoPausa(pausa)} Escolha outro horário ou a retirada.`
+        : `${textoPausa(pausa)} Agende a entrega para fora desse período ou escolha retirada.`,
+    );
   }
 }
 
@@ -216,8 +257,11 @@ export async function atualizarFuncionamento(dados: {
   horarioFechamento: string | null;
   estabelecimentoFechado: boolean;
   entregaHoje: boolean;
+  // Só vale com entregaHoje false; ausente ou nula = o dia todo.
+  pausaEntrega?: PausaEntrega | null;
   diasAtendimento?: number[];
 }) {
+  const pausa = dados.entregaHoje ? null : (dados.pausaEntrega ?? { de: null, ate: null });
   await prisma.configuracao.update({
     where: { id: 1 },
     data: {
@@ -227,7 +271,9 @@ export async function atualizarFuncionamento(dados: {
         diasAtendimento: { set: [...new Set(dados.diasAtendimento)].sort((a, b) => a - b) },
       }),
       estabelecimentoFechado: dados.estabelecimentoFechado,
-      entregaSuspensaEm: dados.entregaHoje ? null : diaEmBrasilia(new Date()),
+      entregaSuspensaEm: pausa ? diaEmBrasilia(new Date()) : null,
+      entregaSuspensaDe: pausa?.de ?? null,
+      entregaSuspensaAte: pausa?.ate ?? null,
     },
   });
   return obterFuncionamento();

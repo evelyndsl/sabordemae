@@ -2,6 +2,7 @@ import { CalendarClock, Clock, MapPin, Store, Truck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { QUANDO_PRONTO, formatPrice, toLocalInputValue } from "@/lib/format";
+import { pausaDoDiaTodo, textoPausa } from "@/lib/funcionamento";
 import type {
   Erros,
   Funcionamento,
@@ -32,7 +33,6 @@ interface EnvioProps {
   /** Regras de horário calculadas no formulário (também usadas na validação). */
   horarioAtendimento: string | null;
   foraDoHorario: boolean;
-  semEntregaHoje: boolean;
   prontoIndisponivel: boolean;
   menorHorario: Date;
   erros: Erros;
@@ -58,16 +58,30 @@ const Envio = ({
   setHorario,
   horarioAtendimento,
   foraDoHorario,
-  semEntregaHoje,
   prontoIndisponivel,
   menorHorario,
   erros,
 }: EnvioProps) => {
+  const pausa = funcionamento.pausaEntrega;
+  const semEntregaODiaTodo = !!pausa && pausaDoDiaTodo(pausa);
+
   return (
     <section className="section">
       <h2 className="section__title">
         <span className="section__step">4</span> Entrega ou retirada
       </h2>
+      {pausa && (
+        <div role="status" className="aviso-pausa">
+          <p className="aviso-pausa__title">
+            <Truck className="size-4 shrink-0" /> {textoPausa(pausa)}
+          </p>
+          <p>
+            {semEntregaODiaTodo
+              ? "Para receber em casa, agende a entrega para outro dia. A retirada segue normal."
+              : "Você pode agendar a entrega para fora desse período. A retirada segue normal."}
+          </p>
+        </div>
+      )}
       <div className="option-grid">
         <button
           type="button"
@@ -83,7 +97,7 @@ const Envio = ({
             {formatPrice(taxas.taxaAte49)}. De 50 a{" "}
             {taxas.entregaGratisAPartirDe - 1}:{" "}
             {formatPrice(taxas.taxaDe50a199)}.
-            {semEntregaHoje && (
+            {semEntregaODiaTodo && (
               <strong className="option__aviso">
                 {" "}
                 Hoje não: só agendando para outro dia.
@@ -209,7 +223,7 @@ const Envio = ({
             {foraDoHorario
               ? "Indisponível agora: estamos fora do horário de atendimento."
               : prontoIndisponivel
-                ? "Indisponível para entrega hoje. Agende para outro dia."
+                ? "Indisponível para entrega agora. Agende um horário."
                 : `Para quando finalizar o preparo (${tempo.minimoMin} a ${tempo.maximoMin} min).`}
           </span>
         </button>
@@ -241,14 +255,16 @@ const Envio = ({
             <p className="field__error">{erros.horarioAgendado}</p>
           ) : (
             (horarioAtendimento ||
-              (tipo === "ENTREGA" && semEntregaHoje)) && (
+              (tipo === "ENTREGA" && pausa)) && (
               <p className="field__hint">
                 {[
                   horarioAtendimento &&
                     `Atendimento ${horarioAtendimento}.`,
                   tipo === "ENTREGA" &&
-                    semEntregaHoje &&
-                    "Entregas a partir de amanhã.",
+                    pausa &&
+                    (semEntregaODiaTodo
+                      ? "Entregas a partir de amanhã."
+                      : textoPausa(pausa)),
                 ]
                   .filter(Boolean)
                   .join(" ")}

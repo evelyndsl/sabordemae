@@ -405,7 +405,7 @@ Repita sem token, com token inválido (`Bearer abc`) e com token adulterado (alt
 
 #### 4.12 Funcionamento (horário, fechado e entrega do dia)
 
-`PUT /funcionamento` (admin) recebe sempre o estado completo: `{ horarioAbertura, horarioFechamento, estabelecimentoFechado, entregaHoje }`. Os horários são `"HH:MM"` no horário de Brasília, ou `null` nos dois (sem horário definido).
+`PUT /funcionamento` (admin) recebe sempre o estado completo: `{ horarioAbertura, horarioFechamento, estabelecimentoFechado, entregaHoje }`. Os horários são `"HH:MM"` no horário de Brasília, ou `null` nos dois (sem horário definido). Com `entregaHoje: false`, `pausaEntrega: { de, ate }` limita a pausa a um período (ausente = o dia todo).
 
 | # | Cenário | Esperado |
 |---|---|---|
@@ -419,6 +419,9 @@ Repita sem token, com token inválido (`Bearer abc`) e com token adulterado (alt
 | 116 | Com `entregaHoje: false`: entrega sem `horarioAgendado`, ou agendada para hoje | 400 `Hoje estamos apenas com retirada...` / `Hoje não estamos fazendo entregas...` |
 | 117 | Com `entregaHoje: false`: retirada, ou entrega agendada para outro dia | 201 |
 | 118 | No dia seguinte, sem mexer em nada | `entregaHoje: true` de novo (a chave vale só para o dia em que foi desligada) |
+| 118-1 | `pausaEntrega: { "de": null, "ate": "15:00" }`, antes das 15h | Entrega agendada para antes das 15h: 400; a partir das 15h: 201 |
+| 118-2 | `pausaEntrega` começando dentro do tempo máximo de preparo | `entregaImediata: false`; entrega sem `horarioAgendado` retorna 400 |
+| 118-3 | `ate` antes de `de`, ou `ate: "00:00"` | 400 |
 
 **Férias** — `PUT /ferias` (admin) com `{ "inicio": "AAAA-MM-DD", "fim": "AAAA-MM-DD" }`; os dois `null` removem.
 

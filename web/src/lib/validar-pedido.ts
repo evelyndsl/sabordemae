@@ -1,5 +1,5 @@
 import type { calcularPreco } from '@/lib/preco'
-import { erroDeAgendamento } from '@/lib/funcionamento'
+import { erroDeAgendamento, textoPausa } from '@/lib/funcionamento'
 import { formatPrice, telefoneValido } from '@/lib/format'
 import type {
   Erros,
@@ -84,7 +84,7 @@ export function validarPedido(d: DadosPedido): Erros {
   else if (d.quando === 'pronto' && d.prontoIndisponivel) {
     e.quando = d.foraDoHorario
       ? `Estamos fora do horário de atendimento (${d.horarioAtendimento}). Agende para um horário dentro do atendimento.`
-      : 'Hoje não estamos fazendo entregas. Agende para outro dia ou escolha retirada.'
+      : `${textoPausa(d.funcionamento.pausaEntrega ?? { de: null, ate: null })} Agende a entrega ou escolha retirada.`
   }
   if (d.nome.trim().length < 2) e.nomeCliente = 'Informe seu nome.'
   if (!telefoneValido(d.telefone))

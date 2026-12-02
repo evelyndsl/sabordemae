@@ -98,6 +98,10 @@ model Configuracao {
   enderecoRetirada                String?      @db.VarChar(300)
   // Dia (AAAA-MM-DD, Brasília) em que a entrega está desligada. Vale só nesse dia: no dia seguinte volta sozinha.
   entregaSuspensaEm               String?      @db.VarChar(10)
+  // Período sem entrega dentro desse dia (HH:MM, Brasília). Início nulo = desde o começo do dia;
+  // fim nulo = até o fim do dia; os dois nulos = o dia todo.
+  entregaSuspensaDe               String?      @db.VarChar(5)
+  entregaSuspensaAte              String?      @db.VarChar(5)
   // Férias: primeiro e último dia fechado (AAAA-MM-DD, Brasília, inclusive). Os dois nulos = sem férias.
   feriasInicio                    String?      @db.VarChar(10)
   feriasFim                       String?      @db.VarChar(10)
