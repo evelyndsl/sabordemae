@@ -164,7 +164,7 @@ const Envio = ({
         </div>
       )}
       {tipo === "ENTREGA" && (
-        <div className="field-pair mt-3">
+        <div className="address-pair mt-3">
           <div className="field">
             <Label htmlFor="numero">Número</Label>
             <Input
@@ -178,18 +178,18 @@ const Envio = ({
               placeholder="Ex.: 123"
               aria-invalid={!!erros.numero}
             />
-            {/* O teclado numérico não tem letras: sem número é uma opção à parte. */}
-            <label className="drink-none">
-              <input
-                type="checkbox"
-                className="size-4 accent-current"
-                checked={numero === "S/N"}
-                onChange={(e) => setNumero(e.target.checked ? "S/N" : "")}
-              />
-              Sem número
-            </label>
             {erros.numero && <p className="field__error">{erros.numero}</p>}
           </div>
+          {/* O teclado numérico não tem letras: sem número é uma opção à parte. */}
+          <label className="drink-none address-pair__sem-numero">
+            <input
+              type="checkbox"
+              className="size-4 accent-current"
+              checked={numero === "S/N"}
+              onChange={(e) => setNumero(e.target.checked ? "S/N" : "")}
+            />
+            Sem número
+          </label>
           <div className="field">
             <Label htmlFor="bairro">Bairro</Label>
             <Input
