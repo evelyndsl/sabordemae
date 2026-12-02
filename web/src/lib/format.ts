@@ -206,3 +206,17 @@ export const formatQtdItem = (quantidade: number | null) =>
   quantidade === null ? "a dividir" : `${quantidade} un.`;
 export const temItemADividir = (itens: { quantidade: number | null }[]) =>
   itens.some((i) => i.quantidade === null);
+
+/** Painel: quanto vai de cada sabor quando o cliente só os escolheu. null quando não há o que dividir. */
+export function notaDivisao(
+  total: number,
+  itens: { quantidade: number | null }[],
+) {
+  if (!itens.length || !itens.every((i) => i.quantidade === null)) return null;
+  if (itens.length === 1) return `São ${total} unidades do mesmo sabor.`;
+  const cada = Math.floor(total / itens.length);
+  const sobra = total % itens.length;
+  const base = `São ${cada} de cada sabor`;
+  if (!sobra) return `${base}.`;
+  return `${base}, e ${sobra === 1 ? "sobra 1 unidade" : `sobram ${sobra} unidades`} para distribuir.`;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { capitalizarPalavras, formatPhone, telefoneColado, intervaloDoPeriodo, formatQtdItem, hasMaxTwoDecimals, nextStatus, parseMoney, statusFlow, temItemADividir, textoEndereco, normalizarTelefone, telefoneValido } from '@/lib/format'
+import { capitalizarPalavras, notaDivisao, formatPhone, telefoneColado, intervaloDoPeriodo, formatQtdItem, hasMaxTwoDecimals, nextStatus, parseMoney, statusFlow, temItemADividir, textoEndereco, normalizarTelefone, telefoneValido } from '@/lib/format'
 import { whatsappLink } from '@/lib/whatsapp'
 
 describe('statusFlow e nextStatus', () => {
@@ -145,5 +145,20 @@ describe('capitalizarPalavras', () => {
     expect(capitalizarPalavras('maria da silva')).toBe('Maria Da Silva')
     expect(capitalizarPalavras('ana-clara érica')).toBe('Ana-Clara Érica')
     expect(capitalizarPalavras('rua XV de novembro (fundos)')).toBe('Rua XV De Novembro (Fundos)')
+  })
+})
+
+describe('notaDivisao (painel)', () => {
+  const sabores = (n: number) => Array.from({ length: n }, () => ({ quantidade: null }))
+
+  it('diz quantas unidades vão de cada sabor, com a sobra quando não fecha', () => {
+    expect(notaDivisao(100, sabores(5))).toBe('São 20 de cada sabor.')
+    expect(notaDivisao(100, sabores(3))).toBe('São 33 de cada sabor, e sobra 1 unidade para distribuir.')
+    expect(notaDivisao(50, sabores(8))).toBe('São 6 de cada sabor, e sobram 2 unidades para distribuir.')
+    expect(notaDivisao(30, sabores(1))).toBe('São 30 unidades do mesmo sabor.')
+  })
+
+  it('não aparece quando o cliente definiu as quantidades ou pediu misto', () => {
+    expect(notaDivisao(50, [{ quantidade: 50 }])).toBeNull()
   })
 })
