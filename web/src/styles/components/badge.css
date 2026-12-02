@@ -8,7 +8,8 @@
     color: var(--accent-foreground);
   }
 
-  &[data-status='PAGAMENTO_APROVADO'] {
+  &[data-status='PAGAMENTO_APROVADO'],
+  &[data-status='PEDIDO_RECEBIDO'] {
     background: color-mix(in srgb, var(--accent) 40%, transparent);
     color: var(--foreground);
   }

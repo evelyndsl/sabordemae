@@ -31,6 +31,8 @@ enum StatusPedido {
   PAGAMENTO_APROVADO
   // Demais formas de pagamento: AGUARDANDO -> EM_PRODUCAO -> ...
   AGUARDANDO
+  // Só pedidos agendados (dinheiro ou cartão), entre AGUARDANDO e EM_PRODUCAO; setado sozinho após 1 minuto.
+  PEDIDO_RECEBIDO
   EM_PRODUCAO
   EM_ROTA_ENTREGA
   PRONTO_RETIRADA
@@ -150,6 +152,8 @@ model Pedido {
   // Só para pedidos sem horário agendado: tempo de preparo informado pelo admin e a previsão resultante.
   tempoPreparoMin      Int?
   previsaoEm           DateTime?
+  // Quando passou sozinho para PEDIDO_RECEBIDO; preenchido = não passa de novo (o admin pode voltar a etapa).
+  recebidoEm           DateTime?
   // Só Pix: antecedência exigida (h) e limite para pagar. Ambos nulos = pagar no ato do pedido.
   pixAntecedenciaHoras Int?
   pagarAte             DateTime?

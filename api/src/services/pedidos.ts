@@ -11,12 +11,15 @@ export class SaborInvalidoError extends RegraDeNegocioError {}
 
 // Etapas possíveis de cada pedido:
 // - entrega nunca fica "pronto para retirada" e vice-versa;
-// - pedidos com Pix passam por "aguardando pagamento" e "pagamento aprovado" no lugar de "aguardando".
-export function statusPermitidos(tipo: TipoEntrega, forma: FormaPagamento): StatusPedido[] {
+// - pedidos com Pix passam por "aguardando pagamento" e "pagamento aprovado" no lugar de "aguardando";
+// - pedidos agendados com dinheiro ou cartão têm "pedido recebido" depois de "aguardando".
+export function statusPermitidos(tipo: TipoEntrega, forma: FormaPagamento, agendado: boolean): StatusPedido[] {
   const inicio =
     forma === FormaPagamento.PIX
       ? [StatusPedido.AGUARDANDO_PAGAMENTO, StatusPedido.PAGAMENTO_APROVADO]
-      : [StatusPedido.AGUARDANDO];
+      : agendado
+        ? [StatusPedido.AGUARDANDO, StatusPedido.PEDIDO_RECEBIDO]
+        : [StatusPedido.AGUARDANDO];
   const etapaDeSaida =
     tipo === TipoEntrega.ENTREGA ? StatusPedido.EM_ROTA_ENTREGA : StatusPedido.PRONTO_RETIRADA;
   return [...inicio, StatusPedido.EM_PRODUCAO, etapaDeSaida, StatusPedido.FINALIZADO];
@@ -149,7 +152,28 @@ export async function criarPedido(input: CriarPedidoInput) {
   }
 }
 
-export function buscarPedidoPorCodigo(codigo: string) {
+const ESPERA_PEDIDO_RECEBIDO_MS = 60_000;
+
+// Pedido agendado com dinheiro ou cartão passa de AGUARDANDO para PEDIDO_RECEBIDO 1 minuto depois de feito.
+// Na Vercel não há processo em segundo plano (e o cron do plano Hobby é diário), então a virada é aplicada
+// na leitura: toda consulta de pedido atualiza antes os que já passaram do prazo. Acontece uma única vez por
+// pedido (recebidoEm): se o admin voltar para AGUARDANDO, o status fica onde ele deixou.
+async function marcarPedidosRecebidos() {
+  const agora = new Date();
+  await prisma.pedido.updateMany({
+    where: {
+      status: StatusPedido.AGUARDANDO,
+      formaPagamento: { in: [FormaPagamento.DINHEIRO, FormaPagamento.CARTAO] },
+      horarioAgendado: { not: null },
+      recebidoEm: null,
+      criadoEm: { lte: new Date(agora.getTime() - ESPERA_PEDIDO_RECEBIDO_MS) },
+    },
+    data: { status: StatusPedido.PEDIDO_RECEBIDO, recebidoEm: agora },
+  });
+}
+
+export async function buscarPedidoPorCodigo(codigo: string) {
+  await marcarPedidosRecebidos();
   return prisma.pedido.findUnique({ where: { codigo }, include: incluirItens });
 }
 
@@ -158,17 +182,23 @@ export type PedidoComItens = NonNullable<Awaited<ReturnType<typeof buscarPedidoP
 // O admin pode voltar uma etapa (para corrigir um clique errado); só não pode usar uma etapa
 // que não existe para aquele pedido. Manter o status atual é sempre aceito (pedidos antigos).
 export async function atualizarStatusPedido(codigo: string, status: StatusPedido) {
+  // Aplica a virada automática antes: senão ela poderia acontecer depois e desfazer a escolha do admin.
+  await marcarPedidosRecebidos();
   const pedido = await prisma.pedido.findUnique({
     where: { codigo },
-    select: { tipoEntrega: true, formaPagamento: true, status: true },
+    select: { tipoEntrega: true, formaPagamento: true, status: true, horarioAgendado: true },
   });
   if (!pedido) throw new NaoEncontradoError("Pedido não encontrado.");
 
-  const permitidos = statusPermitidos(pedido.tipoEntrega, pedido.formaPagamento);
+  const agendado = pedido.horarioAgendado !== null;
+  const permitidos = statusPermitidos(pedido.tipoEntrega, pedido.formaPagamento, agendado);
   if (status !== pedido.status && !permitidos.includes(status)) {
+    if (status === StatusPedido.PEDIDO_RECEBIDO) {
+      throw new RegraDeNegocioError(`O status ${status} só existe para pedidos agendados pagos sem Pix.`);
+    }
     const existeNoTipo =
-      statusPermitidos(pedido.tipoEntrega, FormaPagamento.PIX).includes(status) ||
-      statusPermitidos(pedido.tipoEntrega, FormaPagamento.DINHEIRO).includes(status);
+      statusPermitidos(pedido.tipoEntrega, FormaPagamento.PIX, agendado).includes(status) ||
+      statusPermitidos(pedido.tipoEntrega, FormaPagamento.DINHEIRO, agendado).includes(status);
     throw new RegraDeNegocioError(
       existeNoTipo
         ? `O status ${status} não existe para pedidos ${pedido.formaPagamento === FormaPagamento.PIX ? "pagos com Pix" : "pagos sem Pix"}.`
@@ -221,7 +251,8 @@ export async function excluirPedido(codigo: string) {
 const inicioDoDia = (dia: string) => new Date(`${dia}T00:00:00.000-03:00`);
 const fimDoDia = (dia: string) => new Date(`${dia}T23:59:59.999-03:00`);
 
-export function listarPedidos(filtros: { status?: StatusPedido; de?: string; ate?: string }) {
+export async function listarPedidos(filtros: { status?: StatusPedido; de?: string; ate?: string }) {
+  await marcarPedidosRecebidos();
   return prisma.pedido.findMany({
     where: {
       ...(filtros.status && { status: filtros.status }),

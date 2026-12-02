@@ -4,23 +4,31 @@ import { whatsappLink } from '@/lib/whatsapp'
 
 describe('statusFlow e nextStatus', () => {
   it('Pix passa por aguardando pagamento e pagamento aprovado', () => {
-    const pedido = { tipoEntrega: 'ENTREGA', formaPagamento: 'PIX', status: 'AGUARDANDO_PAGAMENTO' } as const
+    const pedido = { tipoEntrega: 'ENTREGA', formaPagamento: 'PIX', status: 'AGUARDANDO_PAGAMENTO', horarioAgendado: null } as const
 
     expect(statusFlow(pedido)).toEqual(['AGUARDANDO_PAGAMENTO', 'PAGAMENTO_APROVADO', 'EM_PRODUCAO', 'EM_ROTA_ENTREGA', 'FINALIZADO'])
     expect(nextStatus(pedido)).toBe('PAGAMENTO_APROVADO')
   })
 
   it('dinheiro e cartão seguem direto; retirada usa "pronto para retirada"', () => {
-    const pedido = { tipoEntrega: 'RETIRADA', formaPagamento: 'DINHEIRO', status: 'EM_PRODUCAO' } as const
+    const pedido = { tipoEntrega: 'RETIRADA', formaPagamento: 'DINHEIRO', status: 'EM_PRODUCAO', horarioAgendado: null } as const
 
     expect(statusFlow(pedido)).toEqual(['AGUARDANDO', 'EM_PRODUCAO', 'PRONTO_RETIRADA', 'FINALIZADO'])
     expect(nextStatus(pedido)).toBe('PRONTO_RETIRADA')
   })
 
-  it('o último status não tem próximo e pedidos antigos mantêm o status atual no fluxo', () => {
-    expect(nextStatus({ tipoEntrega: 'ENTREGA', formaPagamento: 'DINHEIRO', status: 'FINALIZADO' })).toBeNull()
+  it('pedido agendado com dinheiro ou cartão tem "pedido recebido"; com Pix não', () => {
+    const agendado = { tipoEntrega: 'RETIRADA', formaPagamento: 'CARTAO', status: 'AGUARDANDO', horarioAgendado: '2026-12-10T15:00:00.000Z' } as const
 
-    const antigo = { tipoEntrega: 'ENTREGA', formaPagamento: 'PIX', status: 'AGUARDANDO' } as const
+    expect(statusFlow(agendado)).toEqual(['AGUARDANDO', 'PEDIDO_RECEBIDO', 'EM_PRODUCAO', 'PRONTO_RETIRADA', 'FINALIZADO'])
+    expect(nextStatus({ ...agendado, status: 'PEDIDO_RECEBIDO' })).toBe('EM_PRODUCAO')
+    expect(statusFlow({ ...agendado, formaPagamento: 'PIX', status: 'AGUARDANDO_PAGAMENTO' })).not.toContain('PEDIDO_RECEBIDO')
+  })
+
+  it('o último status não tem próximo e pedidos antigos mantêm o status atual no fluxo', () => {
+    expect(nextStatus({ tipoEntrega: 'ENTREGA', formaPagamento: 'DINHEIRO', status: 'FINALIZADO', horarioAgendado: null })).toBeNull()
+
+    const antigo = { tipoEntrega: 'ENTREGA', formaPagamento: 'PIX', status: 'AGUARDANDO', horarioAgendado: null } as const
     expect(statusFlow(antigo)[0]).toBe('AGUARDANDO')
     expect(nextStatus(antigo)).toBe('AGUARDANDO_PAGAMENTO')
   })
