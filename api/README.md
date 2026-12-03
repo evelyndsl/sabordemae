@@ -116,11 +116,16 @@ Observações de produção:
 
 ## Finalização automática dos pedidos
 
-Todo dia às 23h (Brasília), os pedidos em `EM_ROTA_ENTREGA` ou `PRONTO_RETIRADA` passam para `FINALIZADO`. Quem dispara é o cron da Vercel (`vercel.json`, `0 2 * * *`, em UTC), que chama `GET /cron/finalizar-pedidos` com `Authorization: Bearer <CRON_SECRET>`. O cron só roda no deploy de produção; no plano Hobby a execução pode acontecer em qualquer momento dentro da hora (entre 23h00 e 23h59). Rodando localmente, chame a rota manualmente.
+Todo dia às 22h (Brasília), os pedidos em `EM_ROTA_ENTREGA` ou `PRONTO_RETIRADA` passam para `FINALIZADO`. Quem dispara é o cron da Vercel (`vercel.json`, `0 1 * * *`, em UTC), que chama `GET /cron/finalizar-pedidos` com `Authorization: Bearer <CRON_SECRET>`. O cron só roda no deploy de produção; no plano Hobby a execução pode acontecer em qualquer momento dentro da hora (entre 22h00 e 22h59). Rodando localmente, chame a rota manualmente.
 
-## Pedido recebido (automático)
+## Status automáticos
 
-Pedidos agendados pagos com dinheiro ou cartão passam de `AGUARDANDO` para `PEDIDO_RECEBIDO` 1 minuto depois de feitos. Não há cron nem processo em segundo plano: a mudança é gravada na primeira consulta depois do prazo (`GET /pedidos`, `GET /pedido/:codigo` ou `PUT /pedido/:codigo/status`).
+Todo pedido (agendado ou "assim que ficar pronto") começa em `PEDIDO_RECEBIDO`. Depois disso há duas mudanças sem clique:
+
+- `PEDIDO_RECEBIDO` → `AGUARDANDO` (dinheiro ou cartão) ou `AGUARDANDO_PAGAMENTO` (Pix), 1 minuto depois de feito o pedido;
+- `PAGAMENTO_APROVADO` → `AGUARDANDO`, 1 minuto depois de entrar nessa etapa (inclusive se o admin voltar para ela). Pedidos aprovados antes dessa regra, sem a data gravada, mudam na primeira consulta.
+
+Não há cron nem processo em segundo plano: a mudança é gravada na primeira consulta depois do prazo (`GET /pedidos`, `GET /pedido/:codigo` ou `PUT /pedido/:codigo/status`).
 
 ## Rotas
 
@@ -209,7 +214,7 @@ Body base:
 
 | # | Cenário | Ajuste no body | Esperado |
 |---|---|---|---|
-| 7 | Pedido misto, entrega | body base | 201, `status: AGUARDANDO_PAGAMENTO` (Pix; nas demais formas, `AGUARDANDO`), `subtotal 39.00`, `taxaEntrega 5.00`, `total 44.00`, `itens: [{ sabor: "Misto", quantidade: 50 }]`, `codigo` com 8 caracteres |
+| 7 | Pedido misto, entrega | body base | 201, `status: PEDIDO_RECEBIDO`, `subtotal 39.00`, `taxaEntrega 5.00`, `total 44.00`, `itens: [{ sabor: "Misto", quantidade: 50 }]`, `codigo` com 8 caracteres |
 | 8 | Com sabores | `"sabores": [{"saborId":1,"quantidade":20},{"saborId":4,"quantidade":30}]` | 201, dois itens com o nome do sabor |
 | 9 | Retirada | `"tipoEntrega":"RETIRADA"`, remover `endereco`, `numero` e `bairro`, `"horarioAgendado":"<data futura ISO, ex.: 2026-12-01T15:00:00-03:00>"`, `quantidade: 10` | 201, `total 13.00`, `taxaEntrega 0.00` |
 | 10 | Entrega até 49 un. | `quantidade: 10` | `subtotal 13.00` + `taxa 7.00` = `20.00` |
@@ -387,7 +392,7 @@ Repita sem token, com token inválido (`Bearer abc`) e com token adulterado (alt
 
 1. `GET /pix` → anote `configurada`.
 2. `POST /pedido` (misto, entrega) → guarda `codigo`.
-3. `GET /pedido/{{codigo}}` → status `AGUARDANDO_PAGAMENTO` (pedido com Pix).
+3. `GET /pedido/{{codigo}}` → status `PEDIDO_RECEBIDO` (1 minuto depois, `AGUARDANDO_PAGAMENTO` no pedido com Pix).
 4. `POST /auth/login` → guarda `token`.
 5. `GET /pedidos` → o pedido aparece no topo, com telefone.
 6. `PUT /pedido/{{codigo}}/status` → `EM_PRODUCAO`, depois `EM_ROTA_ENTREGA`, depois `FINALIZADO`.
@@ -397,12 +402,12 @@ Repita sem token, com token inválido (`Bearer abc`) e com token adulterado (alt
 
 | # | Cenário | Esperado |
 |---|---|---|
-| 100 | `POST /pedido` com `"formaPagamento":"PIX"` | 201, `status: AGUARDANDO_PAGAMENTO`, `instrucaoPix` presente |
+| 100 | `POST /pedido` com `"formaPagamento":"PIX"` | 201, `status: PEDIDO_RECEBIDO`, `instrucaoPix` presente |
 | 101 | Pix sem `horarioAgendado` (ou para hoje) | `instrucaoPix.imediato: true` |
 | 102 | Pix com `horarioAgendado` de um dia seguinte, 50 un. | `imediato: false`, `horasAntecedencia: 2`, `pagarAte` = horário − 2 h |
 | 103 | Idem, 110 un. | `horasAntecedencia: 4` |
 | 104 | `PUT /pedido/{{codigo}}/status` `PAGAMENTO_APROVADO` → `EM_PRODUCAO` | 200 (pedido Pix) |
-| 105 | `PUT .../status` `AGUARDANDO` em pedido Pix, ou `PAGAMENTO_APROVADO` em pedido com dinheiro | 400 |
+| 105 | `PUT .../status` `AGUARDANDO_PAGAMENTO` ou `PAGAMENTO_APROVADO` em pedido com dinheiro | 400 |
 | 106 | `PUT /pedido/{{codigo}}/tempo-preparo` `{ "minutos": 40 }` em pedido **sem** horário | 200, `tempoPreparoMin: 40` e `previsaoEm` |
 | 107 | O mesmo em pedido **com** `horarioAgendado` | 400 |
 | 108 | `PUT /pix` com `titular`, `banco`, `whatsapp`, `antecedenciaAteLimiteHoras`, `antecedenciaAcimaLimiteHoras` | 200; `GET /pix` reflete |
