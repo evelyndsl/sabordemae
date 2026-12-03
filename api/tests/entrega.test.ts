@@ -38,7 +38,7 @@ describe("entrega", () => {
 
     expect(res.statusCode).toBe(201);
     expect(res.json()).toMatchObject({
-      status: "AGUARDANDO",
+      status: "PEDIDO_RECEBIDO",
       tipoEntrega: "ENTREGA",
       horarioAgendado: null,
       endereco: "Rua das Flores",

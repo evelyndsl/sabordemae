@@ -91,7 +91,7 @@ Exemplos: 10 retirada = R$ 13,00 · 10 entrega = R$ 20,00 · 50 entrega = R$ 44,
 - `GET /pix` (público) devolve `{ tipo, chave, chaveParaCopiar, configurada }`. O front mostra `chaveParaCopiar` (telefone leva `+55`) e deve esconder a opção de Pix enquanto `configurada` for `false`.
 - Valor inicial: tipo CPF e chave `00000000000`, que não é um CPF válido de propósito: é o marcador de "ainda não configurada". O admin define a chave real em `PUT /pix`.
 - O app não confirma pagamento: o cliente copia a chave, paga manualmente e envia o comprovante pelo WhatsApp do estabelecimento.
-- **O pedido com Pix só é iniciado depois do comprovante e da confirmação do pagamento.** Ele fica em `AGUARDANDO_PAGAMENTO` até o admin conferir o comprovante e mudar para `PAGAMENTO_APROVADO`; só então segue para `EM_PRODUCAO`. O cliente é avisado disso na página de pedido (ao escolher Pix) e no acompanhamento.
+- **O pedido com Pix só é iniciado depois do comprovante e da confirmação do pagamento.** Ele fica em `AGUARDANDO_PAGAMENTO` até o admin conferir o comprovante e mudar para `PAGAMENTO_APROVADO`; só então segue para `AGUARDANDO` e `EM_PRODUCAO`. O cliente é avisado disso na página de pedido (ao escolher Pix) e no acompanhamento.
 
 ## Funcionamento (horário, fechado e entrega do dia)
 Tudo no horário de Brasília. `GET /funcionamento` (público) devolve `{ horarioAbertura, horarioFechamento, estabelecimentoFechado, aberto, motivoFechado, entregaHoje, pausaEntrega, entregaImediata, ferias }`; o admin altera com `PUT /funcionamento` (e as férias com `PUT /ferias`).
@@ -129,8 +129,9 @@ Tudo no horário de Brasília. `GET /funcionamento` (público) devolve `{ horari
 - O admin inicial é criado pelo seed a partir de `ADMIN_USER` e `ADMIN_PASSWORD` do `.env`.
 
 ## Pagamento via Pix: status e prazos
-- **Status do pedido com Pix:** `AGUARDANDO_PAGAMENTO` (inicial) → `PAGAMENTO_APROVADO` (o admin confirma após receber o comprovante) → `EM_PRODUCAO` → `EM_ROTA_ENTREGA` ou `PRONTO_RETIRADA` → `FINALIZADO`. Pedidos com dinheiro ou cartão seguem `AGUARDANDO` → `EM_PRODUCAO` → ... como antes. O admin pode voltar uma etapa.
-- **Pedido recebido:** pedidos **agendados** (data e horário escolhidos) pagos com dinheiro ou cartão passam sozinhos de `AGUARDANDO` para `PEDIDO_RECEBIDO` 1 minuto depois de feitos, e daí seguem para `EM_PRODUCAO`. Pedidos "assim que ficar pronto" e pedidos com Pix não têm esse status. A virada é aplicada quando o pedido é consultado (painel ou acompanhamento) e acontece uma única vez: se o admin voltar para `AGUARDANDO`, fica assim.
+- **Status do pedido com Pix:** `PEDIDO_RECEBIDO` (inicial) → `AGUARDANDO_PAGAMENTO` → `PAGAMENTO_APROVADO` (o admin confirma após receber o comprovante) → `AGUARDANDO` → `EM_PRODUCAO` → `EM_ROTA_ENTREGA` ou `PRONTO_RETIRADA` → `FINALIZADO`. O admin pode voltar uma etapa.
+- **Status com dinheiro ou cartão:** `PEDIDO_RECEBIDO` (inicial) → `AGUARDANDO` → `EM_PRODUCAO` → `EM_ROTA_ENTREGA` ou `PRONTO_RETIRADA` → `FINALIZADO`.
+- **Mudanças automáticas** (pedidos agendados ou "assim que ficar pronto"): 1 minuto depois de feito, o pedido sai de `PEDIDO_RECEBIDO` para `AGUARDANDO_PAGAMENTO` (Pix) ou `AGUARDANDO`; 1 minuto depois de aprovado o pagamento, vai de `PAGAMENTO_APROVADO` para `AGUARDANDO`. A virada é aplicada quando o pedido é consultado (painel ou acompanhamento). Todo pedido em `PAGAMENTO_APROVADO` segue para `AGUARDANDO`, inclusive se o admin voltar para essa etapa (a contagem recomeça); os aprovados antes dessa regra mudam na primeira consulta. Se o admin voltar para `PEDIDO_RECEBIDO`, o pedido fica nele.
 - **Quando pagar (`instrucaoPix` na resposta do pedido):**
   - pedido para hoje (dia de Brasília) ou sem horário ("para quando ficar pronto"): pagar no ato do pedido (`imediato: true`);
   - pedido agendado para um dia seguinte: pagar com antecedência mínima em relação ao `horarioAgendado`: **2 horas até 100 unidades; 4 horas acima de 100** (`horasAntecedencia`, `pagarAte`). Se o limite já passou, vale "pagar agora". O prazo é gravado no pedido: mudar a configuração depois não altera pedidos antigos.

@@ -109,7 +109,7 @@ describe("GET /pedidos", () => {
     const antigo = await novoPedido(20, "RETIRADA");
     const recente = await novoPedido(30, "ENTREGA");
 
-    const res = await get("/pedidos?status=AGUARDANDO");
+    const res = await get("/pedidos?status=PEDIDO_RECEBIDO");
     const codigos = res.json().map((p: { codigo: string }) => p.codigo);
 
     expect(res.statusCode).toBe(200);
@@ -125,10 +125,10 @@ describe("GET /pedidos", () => {
     await put(`/pedido/${pedido.codigo}/status`, { status: "EM_PRODUCAO" });
 
     const emProducao = (await get("/pedidos?status=EM_PRODUCAO")).json();
-    const aguardando = (await get("/pedidos?status=AGUARDANDO")).json();
+    const recebidos = (await get("/pedidos?status=PEDIDO_RECEBIDO")).json();
 
     expect(emProducao.map((p: { codigo: string }) => p.codigo)).toContain(pedido.codigo);
-    expect(aguardando.map((p: { codigo: string }) => p.codigo)).not.toContain(pedido.codigo);
+    expect(recebidos.map((p: { codigo: string }) => p.codigo)).not.toContain(pedido.codigo);
   });
 
   it("filtra por data (horário de Brasília)", async () => {

@@ -35,7 +35,7 @@ describe("retirada no local", () => {
 
     expect(res.statusCode).toBe(201);
     expect(res.json()).toMatchObject({
-      status: "AGUARDANDO",
+      status: "PEDIDO_RECEBIDO",
       tipoEntrega: "RETIRADA",
       horarioAgendado: null,
       quantidadeTotal: 10,

@@ -26,12 +26,12 @@ enum TipoChavePix {
 }
 
 enum StatusPedido {
-  // Pedidos pagos com Pix: AGUARDANDO_PAGAMENTO -> PAGAMENTO_APROVADO -> EM_PRODUCAO -> ...
+  // Pedidos pagos com Pix: PEDIDO_RECEBIDO -> AGUARDANDO_PAGAMENTO -> PAGAMENTO_APROVADO -> AGUARDANDO -> ...
   AGUARDANDO_PAGAMENTO
   PAGAMENTO_APROVADO
-  // Demais formas de pagamento: AGUARDANDO -> EM_PRODUCAO -> ...
+  // Dinheiro ou cartão: PEDIDO_RECEBIDO -> AGUARDANDO -> EM_PRODUCAO -> ...
   AGUARDANDO
-  // Só pedidos agendados (dinheiro ou cartão), entre AGUARDANDO e EM_PRODUCAO; setado sozinho após 1 minuto.
+  // Status inicial de todo pedido; passa sozinho para a etapa seguinte após 1 minuto.
   PEDIDO_RECEBIDO
   EM_PRODUCAO
   EM_ROTA_ENTREGA
@@ -144,7 +144,7 @@ model Pedido {
   // Só pagamento em dinheiro: o cliente precisa de troco? E para quanto (nota que ele vai entregar).
   precisaTroco         Boolean        @default(false)
   trocoPara            Decimal?       @db.Decimal(10, 2)
-  status               StatusPedido   @default(AGUARDANDO)
+  status               StatusPedido   @default(PEDIDO_RECEBIDO)
   quantidadeTotal      Int
   subtotal             Decimal        @db.Decimal(10, 2)
   taxaEntrega          Decimal        @db.Decimal(10, 2)
@@ -152,8 +152,10 @@ model Pedido {
   // Só para pedidos sem horário agendado: tempo de preparo informado pelo admin e a previsão resultante.
   tempoPreparoMin      Int?
   previsaoEm           DateTime?
-  // Quando passou sozinho para PEDIDO_RECEBIDO; preenchido = não passa de novo (o admin pode voltar a etapa).
+  // Quando saiu sozinho de PEDIDO_RECEBIDO (ou o admin voltou para ele); preenchido = não passa sozinho.
   recebidoEm           DateTime?
+  // Só Pix: quando entrou em PAGAMENTO_APROVADO; 1 minuto depois o pedido passa sozinho para AGUARDANDO.
+  pagamentoAprovadoEm  DateTime?
   // Só Pix: antecedência exigida (h) e limite para pagar. Ambos nulos = pagar no ato do pedido.
   pixAntecedenciaHoras Int?
   pagarAte             DateTime?
