@@ -147,7 +147,7 @@ export default function TrackingPage() {
   const p = pedido.data;
   const aguardandoPagamento =
     p?.formaPagamento === "PIX" &&
-    (p.status === "AGUARDANDO_PAGAMENTO" || p.status === "AGUARDANDO");
+    (p.status === "PEDIDO_RECEBIDO" || p.status === "AGUARDANDO_PAGAMENTO");
 
   return (
     <>
@@ -208,7 +208,8 @@ export default function TrackingPage() {
                 extras.data &&
                 !p.horarioAgendado &&
                 !aguardandoPagamento &&
-                (p.status === "AGUARDANDO" ||
+                (p.status === "PEDIDO_RECEBIDO" ||
+                  p.status === "AGUARDANDO" ||
                   p.status === "PAGAMENTO_APROVADO" ||
                   p.status === "EM_PRODUCAO") && (
                   <p className="section__hint mt-3 mb-0 flex items-center gap-1.5">

@@ -57,42 +57,101 @@ afterAll(async () => {
   await encerrar(app);
 });
 
-describe("status automático PEDIDO_RECEBIDO", () => {
-  it.each(["DINHEIRO", "CARTAO"] as const)("pedido agendado com %s vira recebido após 1 minuto", async (formaPagamento) => {
-    const codigo = await pedidoFeitoHa(3, { formaPagamento });
+describe("status automático depois de PEDIDO_RECEBIDO", () => {
+  it.each([
+    ["DINHEIRO", true, "AGUARDANDO"],
+    ["DINHEIRO", false, "AGUARDANDO"],
+    ["CARTAO", true, "AGUARDANDO"],
+    ["CARTAO", false, "AGUARDANDO"],
+    ["PIX", true, "AGUARDANDO_PAGAMENTO"],
+    ["PIX", false, "AGUARDANDO_PAGAMENTO"],
+  ] as const)("pedido com %s (agendado: %s) vira %s após 1 minuto", async (formaPagamento, agendado, esperado) => {
+    const codigo = await pedidoFeitoHa(3, { formaPagamento, agendado });
+
+    expect(await statusPublico(codigo)).toBe(esperado);
+  });
+
+  it.each(["DINHEIRO", "PIX"] as const)("antes de 1 minuto o pedido com %s continua recebido", async (formaPagamento) => {
+    const codigo = await pedidoFeitoHa(0.5, { formaPagamento });
 
     expect(await statusPublico(codigo)).toBe("PEDIDO_RECEBIDO");
   });
 
-  it("antes de 1 minuto continua aguardando", async () => {
-    const codigo = await pedidoFeitoHa(0.5);
-
-    expect(await statusPublico(codigo)).toBe("AGUARDANDO");
-  });
-
-  it("pedido assim que ficar pronto e pedido com Pix não mudam", async () => {
-    const semHorario = await pedidoFeitoHa(3, { agendado: false });
-    const pix = await pedidoFeitoHa(3, { formaPagamento: "PIX" });
-
-    expect(await statusPublico(semHorario)).toBe("AGUARDANDO");
-    expect(await statusPublico(pix)).toBe("AGUARDANDO_PAGAMENTO");
-    expect((await mudarStatus(semHorario, "PEDIDO_RECEBIDO")).statusCode).toBe(400);
-    expect((await mudarStatus(pix, "PEDIDO_RECEBIDO")).statusCode).toBe(400);
-  });
-
-  it("a listagem do painel já filtra pelo novo status", async () => {
+  it("a listagem do painel já aplica a mudança antes de filtrar", async () => {
     const codigo = await pedidoFeitoHa(3);
 
-    const res = await app.inject({ method: "GET", url: "/pedidos?status=PEDIDO_RECEBIDO", headers: admin });
+    const res = await app.inject({ method: "GET", url: "/pedidos?status=AGUARDANDO", headers: admin });
 
     expect(res.json().map((p: { codigo: string }) => p.codigo)).toContain(codigo);
   });
 
-  it("se o admin voltar para aguardando, não vira recebido de novo", async () => {
+  it("se o admin voltar para pedido recebido, não muda sozinho de novo", async () => {
     const codigo = await pedidoFeitoHa(3);
-    expect(await statusPublico(codigo)).toBe("PEDIDO_RECEBIDO");
+    expect(await statusPublico(codigo)).toBe("AGUARDANDO");
 
-    expect((await mudarStatus(codigo, "AGUARDANDO")).statusCode).toBe(200);
+    expect((await mudarStatus(codigo, "PEDIDO_RECEBIDO")).statusCode).toBe(200);
+
+    expect(await statusPublico(codigo)).toBe("PEDIDO_RECEBIDO");
+  });
+
+  it("pedido sem Pix não aceita as etapas de pagamento", async () => {
+    const codigo = await pedidoFeitoHa(3);
+
+    expect((await mudarStatus(codigo, "AGUARDANDO_PAGAMENTO")).statusCode).toBe(400);
+    expect((await mudarStatus(codigo, "PAGAMENTO_APROVADO")).statusCode).toBe(400);
+  });
+});
+
+describe("status automático depois de PAGAMENTO_APROVADO", () => {
+  /** Finge que o pagamento foi aprovado há `minutos`. */
+  async function aprovadoHa(codigo: string, minutos: number) {
+    await (await obterPrisma()).pedido.update({
+      where: { codigo },
+      data: { pagamentoAprovadoEm: new Date(Date.now() - minutos * 60_000) },
+    });
+  }
+
+  async function pedidoAprovado() {
+    const codigo = await pedidoFeitoHa(3, { formaPagamento: "PIX" });
+    expect((await mudarStatus(codigo, "PAGAMENTO_APROVADO")).statusCode).toBe(200);
+    return codigo;
+  }
+
+  it("continua aprovado antes de 1 minuto e depois vira aguardando", async () => {
+    const codigo = await pedidoAprovado();
+    expect(await statusPublico(codigo)).toBe("PAGAMENTO_APROVADO");
+
+    await aprovadoHa(codigo, 2);
+
+    expect(await statusPublico(codigo)).toBe("AGUARDANDO");
+  });
+
+  it("aprovar ainda em pedido recebido também inicia a contagem", async () => {
+    const codigo = await pedidoFeitoHa(0, { formaPagamento: "PIX" });
+    expect((await mudarStatus(codigo, "PAGAMENTO_APROVADO")).statusCode).toBe(200);
+
+    await aprovadoHa(codigo, 2);
+
+    expect(await statusPublico(codigo)).toBe("AGUARDANDO");
+  });
+
+  it("pedido aprovado sem a data da aprovação vira aguardando", async () => {
+    const codigo = await pedidoAprovado();
+    await (await obterPrisma()).pedido.update({ where: { codigo }, data: { pagamentoAprovadoEm: null } });
+
+    expect(await statusPublico(codigo)).toBe("AGUARDANDO");
+  });
+
+  it("se o admin voltar para pagamento aprovado, a contagem recomeça", async () => {
+    const codigo = await pedidoAprovado();
+    await aprovadoHa(codigo, 2);
+    expect(await statusPublico(codigo)).toBe("AGUARDANDO");
+
+    expect((await mudarStatus(codigo, "PAGAMENTO_APROVADO")).statusCode).toBe(200);
+
+    expect(await statusPublico(codigo)).toBe("PAGAMENTO_APROVADO");
+
+    await aprovadoHa(codigo, 2);
 
     expect(await statusPublico(codigo)).toBe("AGUARDANDO");
   });

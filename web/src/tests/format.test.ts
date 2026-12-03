@@ -3,34 +3,28 @@ import { capitalizarPalavras, notaDivisao, formatPhone, telefoneColado, interval
 import { whatsappLink } from '@/lib/whatsapp'
 
 describe('statusFlow e nextStatus', () => {
-  it('Pix passa por aguardando pagamento e pagamento aprovado', () => {
-    const pedido = { tipoEntrega: 'ENTREGA', formaPagamento: 'PIX', status: 'AGUARDANDO_PAGAMENTO', horarioAgendado: null } as const
+  it('Pix passa pelas etapas de pagamento antes de aguardando', () => {
+    const pedido = { tipoEntrega: 'ENTREGA', formaPagamento: 'PIX', status: 'AGUARDANDO_PAGAMENTO' } as const
 
-    expect(statusFlow(pedido)).toEqual(['AGUARDANDO_PAGAMENTO', 'PAGAMENTO_APROVADO', 'EM_PRODUCAO', 'EM_ROTA_ENTREGA', 'FINALIZADO'])
+    expect(statusFlow(pedido)).toEqual(['PEDIDO_RECEBIDO', 'AGUARDANDO_PAGAMENTO', 'PAGAMENTO_APROVADO', 'AGUARDANDO', 'EM_PRODUCAO', 'EM_ROTA_ENTREGA', 'FINALIZADO'])
     expect(nextStatus(pedido)).toBe('PAGAMENTO_APROVADO')
+    expect(nextStatus({ ...pedido, status: 'PAGAMENTO_APROVADO' })).toBe('AGUARDANDO')
   })
 
-  it('dinheiro e cartão seguem direto; retirada usa "pronto para retirada"', () => {
-    const pedido = { tipoEntrega: 'RETIRADA', formaPagamento: 'DINHEIRO', status: 'EM_PRODUCAO', horarioAgendado: null } as const
+  it('dinheiro e cartão vão de recebido para aguardando; retirada usa "pronto para retirada"', () => {
+    const pedido = { tipoEntrega: 'RETIRADA', formaPagamento: 'CARTAO', status: 'PEDIDO_RECEBIDO' } as const
 
-    expect(statusFlow(pedido)).toEqual(['AGUARDANDO', 'EM_PRODUCAO', 'PRONTO_RETIRADA', 'FINALIZADO'])
-    expect(nextStatus(pedido)).toBe('PRONTO_RETIRADA')
+    expect(statusFlow(pedido)).toEqual(['PEDIDO_RECEBIDO', 'AGUARDANDO', 'EM_PRODUCAO', 'PRONTO_RETIRADA', 'FINALIZADO'])
+    expect(nextStatus(pedido)).toBe('AGUARDANDO')
+    expect(nextStatus({ ...pedido, status: 'EM_PRODUCAO' })).toBe('PRONTO_RETIRADA')
   })
 
-  it('pedido agendado com dinheiro ou cartão tem "pedido recebido"; com Pix não', () => {
-    const agendado = { tipoEntrega: 'RETIRADA', formaPagamento: 'CARTAO', status: 'AGUARDANDO', horarioAgendado: '2026-12-10T15:00:00.000Z' } as const
+  it('o último status não tem próximo e status fora do fluxo continua visível', () => {
+    expect(nextStatus({ tipoEntrega: 'ENTREGA', formaPagamento: 'DINHEIRO', status: 'FINALIZADO' })).toBeNull()
 
-    expect(statusFlow(agendado)).toEqual(['AGUARDANDO', 'PEDIDO_RECEBIDO', 'EM_PRODUCAO', 'PRONTO_RETIRADA', 'FINALIZADO'])
-    expect(nextStatus({ ...agendado, status: 'PEDIDO_RECEBIDO' })).toBe('EM_PRODUCAO')
-    expect(statusFlow({ ...agendado, formaPagamento: 'PIX', status: 'AGUARDANDO_PAGAMENTO' })).not.toContain('PEDIDO_RECEBIDO')
-  })
-
-  it('o último status não tem próximo e pedidos antigos mantêm o status atual no fluxo', () => {
-    expect(nextStatus({ tipoEntrega: 'ENTREGA', formaPagamento: 'DINHEIRO', status: 'FINALIZADO', horarioAgendado: null })).toBeNull()
-
-    const antigo = { tipoEntrega: 'ENTREGA', formaPagamento: 'PIX', status: 'AGUARDANDO', horarioAgendado: null } as const
-    expect(statusFlow(antigo)[0]).toBe('AGUARDANDO')
-    expect(nextStatus(antigo)).toBe('AGUARDANDO_PAGAMENTO')
+    const antigo = { tipoEntrega: 'ENTREGA', formaPagamento: 'DINHEIRO', status: 'PAGAMENTO_APROVADO' } as const
+    expect(statusFlow(antigo)[0]).toBe('PAGAMENTO_APROVADO')
+    expect(nextStatus(antigo)).toBe('PEDIDO_RECEBIDO')
   })
 })
 

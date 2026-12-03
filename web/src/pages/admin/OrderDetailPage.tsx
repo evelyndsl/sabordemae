@@ -148,7 +148,7 @@ export default function OrderDetailPage() {
   }
 
   const editavel = p.telefone !== undefined
-  const aguardandoPagamento = p.status === 'AGUARDANDO_PAGAMENTO'
+  const aguardandoPagamento = p.status === 'PEDIDO_RECEBIDO' || p.status === 'AGUARDANDO_PAGAMENTO'
   const mensagem = `Olá, ${p.nomeCliente.split(' ')[0]}! Aqui é do ${marca.nome}, sobre o seu pedido ${p.codigo} (${statusLabels[p.status].toLowerCase()}).`
 
   // Aviso pronto para enviar ao cliente (abre o WhatsApp com a mensagem escrita; o admin só aperta enviar).

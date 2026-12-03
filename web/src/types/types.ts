@@ -3,10 +3,10 @@
 export type TipoEntrega = 'ENTREGA' | 'RETIRADA'
 export type FormaPagamento = 'DINHEIRO' | 'CARTAO' | 'PIX'
 export type StatusPedido =
+  | 'PEDIDO_RECEBIDO' // status inicial de todo pedido
   | 'AGUARDANDO_PAGAMENTO' // só Pix
   | 'PAGAMENTO_APROVADO' // só Pix
   | 'AGUARDANDO'
-  | 'PEDIDO_RECEBIDO' // só pedidos agendados com dinheiro ou cartão
   | 'EM_PRODUCAO'
   | 'EM_ROTA_ENTREGA'
   | 'PRONTO_RETIRADA'

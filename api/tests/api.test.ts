@@ -51,7 +51,7 @@ describe("criação de pedido", () => {
     codigosCriados.push(pedido.codigo);
 
     expect(pedido.codigo).toMatch(CODIGO);
-    expect(pedido.status).toBe("AGUARDANDO_PAGAMENTO");
+    expect(pedido.status).toBe("PEDIDO_RECEBIDO");
     expect(pedido.instrucaoPix).toMatchObject({ imediato: true, pagarAte: null });
     expect(pedido.tipoEntrega).toBe("RETIRADA");
     expect(pedido.quantidadeTotal).toBe(30);

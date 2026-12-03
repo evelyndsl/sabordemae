@@ -34,7 +34,7 @@ describe("pagamento em dinheiro", () => {
 
     expect(res.statusCode).toBe(201);
     expect(res.json()).toMatchObject({
-      status: "AGUARDANDO",
+      status: "PEDIDO_RECEBIDO",
       formaPagamento: "DINHEIRO",
       troco: { precisa: true, para: "50.00" },
       instrucaoPix: null,
@@ -67,12 +67,12 @@ describe("pagamento em dinheiro", () => {
 });
 
 describe("pagamento com Pix", () => {
-  it("começa aguardando o pagamento, que é feito no ato do pedido", async () => {
+  it("começa como recebido, com pagamento no ato do pedido", async () => {
     const res = await postPedido({ ...pedido, formaPagamento: "PIX" });
 
     expect(res.statusCode).toBe(201);
     expect(res.json()).toMatchObject({
-      status: "AGUARDANDO_PAGAMENTO",
+      status: "PEDIDO_RECEBIDO",
       formaPagamento: "PIX",
       troco: null,
       instrucaoPix: { imediato: true, pagarAte: null },
@@ -81,11 +81,11 @@ describe("pagamento com Pix", () => {
 });
 
 describe("pagamento no cartão", () => {
-  it("começa em AGUARDANDO, sem instrução de Pix e sem troco", async () => {
+  it("começa em PEDIDO_RECEBIDO, sem instrução de Pix e sem troco", async () => {
     const res = await postPedido({ ...pedido, formaPagamento: "CARTAO" });
 
     expect(res.statusCode).toBe(201);
-    expect(res.json()).toMatchObject({ status: "AGUARDANDO", formaPagamento: "CARTAO", troco: null, instrucaoPix: null });
+    expect(res.json()).toMatchObject({ status: "PEDIDO_RECEBIDO", formaPagamento: "CARTAO", troco: null, instrucaoPix: null });
   });
 
   it("ignora troco enviado junto com o cartão", async () => {

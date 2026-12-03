@@ -41,7 +41,7 @@ afterAll(async () => {
   await encerrar(app);
 });
 
-describe("finalização automática (cron das 23h)", () => {
+describe("finalização automática (cron das 22h)", () => {
   it("finaliza pedidos em rota e prontos para retirada e preserva os demais", async () => {
     const { finalizarPedidosEmAberto } = await import("../src/services/pedidos.js");
     const entrega = await pedidoNoStatus("ENTREGA", "EM_ROTA_ENTREGA");

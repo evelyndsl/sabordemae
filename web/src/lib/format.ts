@@ -125,10 +125,10 @@ export function formatPhone(value: string) {
 }
 
 export const statusLabels: Record<StatusPedido, string> = {
+  PEDIDO_RECEBIDO: "Pedido recebido",
   AGUARDANDO_PAGAMENTO: "Aguardando pagamento",
   PAGAMENTO_APROVADO: "Pagamento aprovado",
   AGUARDANDO: "Aguardando",
-  PEDIDO_RECEBIDO: "Pedido recebido",
   EM_PRODUCAO: "Em produção",
   EM_ROTA_ENTREGA: "Em rota de entrega",
   PRONTO_RETIRADA: "Pronto para retirada",
@@ -141,27 +141,26 @@ type PedidoFluxo = {
   tipoEntrega: TipoEntrega;
   formaPagamento: FormaPagamento;
   status: StatusPedido;
-  horarioAgendado: string | null;
 };
 
 // Etapas do pedido (mesmas regras da API):
-// - entrega não tem "pronto para retirada" e retirada não tem "em rota";
-// - Pix passa por "aguardando pagamento" e "pagamento aprovado" no lugar de "aguardando";
-// - agendado com dinheiro ou cartão tem "pedido recebido" depois de "aguardando" (a API muda sozinha).
+// - todos começam em "pedido recebido" (a API muda sozinha para a etapa seguinte);
+// - Pix passa por "aguardando pagamento" e "pagamento aprovado" antes de "aguardando";
+// - entrega não tem "pronto para retirada" e retirada não tem "em rota".
 export function statusFlow(pedido: PedidoFluxo): StatusPedido[] {
-  const inicio: StatusPedido[] =
+  const pagamento: StatusPedido[] =
     pedido.formaPagamento === "PIX"
       ? ["AGUARDANDO_PAGAMENTO", "PAGAMENTO_APROVADO"]
-      : pedido.horarioAgendado
-        ? ["AGUARDANDO", "PEDIDO_RECEBIDO"]
-        : ["AGUARDANDO"];
+      : [];
   const flow: StatusPedido[] = [
-    ...inicio,
+    "PEDIDO_RECEBIDO",
+    ...pagamento,
+    "AGUARDANDO",
     "EM_PRODUCAO",
     pedido.tipoEntrega === "ENTREGA" ? "EM_ROTA_ENTREGA" : "PRONTO_RETIRADA",
     "FINALIZADO",
   ];
-  // Pedidos antigos podem estar num status que não existe mais no fluxo (ex.: Pix em "aguardando").
+  // Pedidos antigos podem estar num status que não existe no fluxo.
   return flow.includes(pedido.status) ? flow : [pedido.status, ...flow];
 }
 
