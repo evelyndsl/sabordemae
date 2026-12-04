@@ -35,5 +35,6 @@ export function calcularDesconto(base: number, cupom: Cupom) {
   const baseCentavos = Math.round(base * 100)
   const valor = toCents(cupom.valor)
   const desconto = cupom.tipoDesconto === 'PERCENTUAL' ? Math.round((baseCentavos * valor) / 10_000) : valor
-  return Math.min(desconto, baseCentavos) / 100
+  const maximo = cupom.descontoMaximo ? toCents(cupom.descontoMaximo) : baseCentavos
+  return Math.min(desconto, baseCentavos, maximo) / 100
 }

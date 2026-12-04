@@ -94,7 +94,12 @@ export async function criarPedido(input: CriarPedidoInput) {
   // O cupom vale sobre salgados + bebidas; a entrega não tem desconto.
   const cupom = input.cupom ? await validarCupom(input.cupom, input.telefone) : null;
   const descontoCentavos = cupom
-    ? calcularDesconto(preco.subtotalCentavos + totalBebidasCentavos, cupom.tipoDesconto, cupom.valorCentavos)
+    ? calcularDesconto(
+        preco.subtotalCentavos + totalBebidasCentavos,
+        cupom.tipoDesconto,
+        cupom.valorCentavos,
+        cupom.maximoCentavos,
+      )
     : 0;
   const totalCentavos = preco.totalCentavos + totalBebidasCentavos - descontoCentavos;
 

@@ -166,7 +166,7 @@ describe('notaDivisao (painel)', () => {
 })
 
 describe('situacaoCupom (painel)', () => {
-  const cupom = { id: 1, codigo: 'A', tipo: 'PERIODO', tipoDesconto: 'VALOR', valor: '5.00', inicio: '2026-12-01', fim: '2026-12-10', ativo: true, usos: 3 } as const
+  const cupom = { id: 1, codigo: 'A', tipo: 'PERIODO', tipoDesconto: 'VALOR', valor: '5.00', descontoMaximo: null, inicio: '2026-12-01', fim: '2026-12-10', ativo: true, usos: 3 } as const
 
   it('considera as datas, a chave e o uso único', () => {
     expect(situacaoCupom(cupom, '2026-12-01')).toBe('Ativo')

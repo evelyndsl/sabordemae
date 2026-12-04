@@ -12,7 +12,7 @@ const dia = (deslocamento: number) =>
 
 async function criarCupom(
   sufixo: string,
-  dados: { tipo?: "UNICO" | "PERIODO" | "EXCLUSIVO"; tipoDesconto?: "PERCENTUAL" | "VALOR"; valor?: string; inicio?: string; fim?: string; ativo?: boolean } = {},
+  dados: { tipo?: "UNICO" | "PERIODO" | "EXCLUSIVO"; tipoDesconto?: "PERCENTUAL" | "VALOR"; valor?: string; descontoMaximo?: string; inicio?: string; fim?: string; ativo?: boolean } = {},
 ) {
   const codigo = `${PREFIXO}${sufixo}`;
   await (await obterPrisma()).cupom.create({
@@ -78,7 +78,7 @@ describe("cupom de desconto", () => {
     const res = await validar(` ${codigo.toLowerCase()} `);
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ codigo, tipoDesconto: "PERCENTUAL", valor: "10.00" });
+    expect(res.json()).toEqual({ codigo, tipoDesconto: "PERCENTUAL", valor: "10.00", descontoMaximo: null });
   });
 
   it("recusa cupom inexistente, desativado, expirado ou que ainda não começou", async () => {
@@ -97,6 +97,13 @@ describe("cupom de desconto", () => {
 
     expect(Number(pedido.desconto)).toBeCloseTo(subtotal * 0.1, 2);
     expect(Number(pedido.total)).toBeCloseTo(subtotal * 0.9 + Number(pedido.taxaEntrega), 2);
+  });
+
+  it("limita o desconto percentual ao máximo em reais", async () => {
+    const pedido = await pedir(await criarCupom("MAX", { valor: "50", descontoMaximo: "2.50" }));
+
+    expect(pedido.desconto.toFixed(2)).toBe("2.50");
+    expect(Number(pedido.total)).toBeCloseTo(Number(pedido.subtotal) - 2.5 + Number(pedido.taxaEntrega), 2);
   });
 
   it("desconto em reais maior que o pedido zera só os produtos", async () => {
@@ -187,7 +194,7 @@ describe("cadastro de cupons (admin)", () => {
   });
 
   const criar = (payload: object) => app.inject({ method: "POST", url: "/cupons", headers, payload });
-  const base = { tipo: "UNICO", tipoDesconto: "PERCENTUAL", valor: 10 };
+  const base = { tipo: "UNICO", tipoDesconto: "PERCENTUAL", valor: 10, descontoMaximo: 20 };
 
   it("exige login", async () => {
     expect((await app.inject({ method: "GET", url: "/admin/cupons" })).statusCode).toBe(401);
@@ -219,6 +226,19 @@ describe("cadastro de cupons (admin)", () => {
     ];
 
     for (const payload of invalidos) expect((await criar(payload)).statusCode).toBe(400);
+  });
+
+  it("exige desconto máximo no percentual de uso único e por período", async () => {
+    const semTeto = { ...base, descontoMaximo: undefined };
+
+    for (const dados of [{}, { tipo: "PERIODO", inicio: dia(0), fim: dia(1) }]) {
+      expect((await criar({ ...semTeto, ...dados, codigo: `${PREFIXO}SEMTETO` })).statusCode).toBe(400);
+    }
+    const exclusivo = await criar({ ...semTeto, tipo: "EXCLUSIVO", codigo: `${PREFIXO}LIVRE` });
+    expect(exclusivo.json()).toMatchObject({ descontoMaximo: null });
+    // Desconto em reais não tem teto, mesmo se enviado.
+    const reais = await criar({ ...base, tipoDesconto: "VALOR", codigo: `${PREFIXO}REAIS` });
+    expect(reais.json()).toMatchObject({ descontoMaximo: null });
   });
 
   it("desativa e exclui cupom sem uso", async () => {

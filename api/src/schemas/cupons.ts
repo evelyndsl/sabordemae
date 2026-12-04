@@ -20,6 +20,8 @@ export const cupomRespostaSchema = z.object({
   tipoDesconto: z.enum(TipoDesconto),
   // PERCENTUAL: "10.00" = 10%. VALOR: reais.
   valor: z.string(),
+  // Teto do desconto percentual, em reais (null = sem teto).
+  descontoMaximo: z.string().nullable(),
 });
 
 // Cadastro no painel.
@@ -35,6 +37,13 @@ export const criarCupomSchema = z
       .gt(0, "O desconto deve ser maior que zero.")
       .max(10000, "O desconto deve ser de no máximo R$ 10.000,00.")
       .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, "Use no máximo 2 casas decimais."),
+    // Só desconto percentual: teto em reais. Obrigatório em uso único e por período.
+    descontoMaximo: z
+      .number()
+      .gt(0, "O desconto máximo deve ser maior que zero.")
+      .max(10000, "O desconto máximo é de R$ 10.000,00.")
+      .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, "Use no máximo 2 casas decimais.")
+      .optional(),
     // Só cupons por período (AAAA-MM-DD, inclusive).
     inicio: z.iso.date().optional(),
     fim: z.iso.date().optional(),
@@ -42,6 +51,9 @@ export const criarCupomSchema = z
   .superRefine((cupom, ctx) => {
     if (cupom.tipoDesconto === TipoDesconto.PERCENTUAL && cupom.valor > 100) {
       ctx.addIssue({ code: "custom", path: ["valor"], message: "O percentual deve ser de no máximo 100." });
+    }
+    if (cupom.tipoDesconto === TipoDesconto.PERCENTUAL && cupom.tipo !== TipoCupom.EXCLUSIVO && cupom.descontoMaximo === undefined) {
+      ctx.addIssue({ code: "custom", path: ["descontoMaximo"], message: "Informe o desconto máximo em reais." });
     }
     if (cupom.tipo !== TipoCupom.PERIODO) return;
     if (!cupom.inicio || !cupom.fim) {

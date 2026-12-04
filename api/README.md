@@ -135,12 +135,13 @@ O desconto vale sobre salgados + bebidas; a taxa de entrega não tem desconto. `
 - `EXCLUSIVO` (uso exclusivo, para presentear um cliente): um único uso no total; o cupom é desativado junto com a criação do pedido e não pode ser reativado. Se o pedido for excluído, ele continua desativado, mas pode ser reativado no painel.
 - `PERIODO`: vale de `inicio` a `fim` (`AAAA-MM-DD`, Brasília, inclusive, contados no dia em que o pedido é feito), com um uso por cliente (telefone).
 - `tipoDesconto`: `PERCENTUAL` (`valor` 10 = 10%) ou `VALOR` (reais).
+- `descontoMaximo` (reais): teto do desconto percentual. Obrigatório em `UNICO` e `PERIODO`, opcional em `EXCLUSIVO`, ignorado em `VALOR`. Cupons criados antes dessa regra seguem sem teto.
 
 Excluir o pedido libera o uso do cupom.
 
 **Limpeza automática:** o cron diário das 22h também apaga os cupons que não valem mais há 30 dias: desativados (contados da desativação; os que já estavam desativados contam da migration), `UNICO` e `EXCLUSIVO` já usados (contados do pedido) e `PERIODO` expirados (contados de `fim`). Os pedidos mantêm o código e o desconto. Reativar um cupom zera o prazo.
 
-Cadastro pelo painel (**Cupons**), com as rotas do admin `GET /admin/cupons`, `POST /cupons` `{ codigo, tipo, tipoDesconto, valor, inicio?, fim? }`, `PATCH /cupons/{id}` `{ ativo?, inicio?, fim? }` e `DELETE /cupons/{id}` (só cupom nunca usado; senão 409). Código e desconto não são editáveis depois de criado. Nos cupons por período, `fim` pode mudar sempre (sem ficar no passado) e `inicio` só enquanto o cupom nunca foi usado.
+Cadastro pelo painel (**Cupons**), com as rotas do admin `GET /admin/cupons`, `POST /cupons` `{ codigo, tipo, tipoDesconto, valor, descontoMaximo?, inicio?, fim? }`, `PATCH /cupons/{id}` `{ ativo?, inicio?, fim? }` e `DELETE /cupons/{id}` (só cupom nunca usado; senão 409). Código e desconto não são editáveis depois de criado. Nos cupons por período, `fim` pode mudar sempre (sem ficar no passado) e `inicio` só enquanto o cupom nunca foi usado.
 
 ## Rotas
 

@@ -53,8 +53,13 @@ describe('quantidadeValida', () => {
 
 describe('calcularDesconto', () => {
   it('percentual e valor fixo, sem passar da base', () => {
-    expect(calcularDesconto(44, { codigo: 'A', tipoDesconto: 'PERCENTUAL', valor: '10.00' })).toBe(4.4)
-    expect(calcularDesconto(44, { codigo: 'B', tipoDesconto: 'VALOR', valor: '5.00' })).toBe(5)
-    expect(calcularDesconto(13, { codigo: 'C', tipoDesconto: 'VALOR', valor: '50.00' })).toBe(13)
+    expect(calcularDesconto(44, { codigo: 'A', tipoDesconto: 'PERCENTUAL', valor: '10.00', descontoMaximo: null })).toBe(4.4)
+    expect(calcularDesconto(44, { codigo: 'B', tipoDesconto: 'VALOR', valor: '5.00', descontoMaximo: null })).toBe(5)
+    expect(calcularDesconto(13, { codigo: 'C', tipoDesconto: 'VALOR', valor: '50.00', descontoMaximo: null })).toBe(13)
+  })
+  it('limita o percentual ao desconto máximo', () => {
+    const cupom = { codigo: 'D', tipoDesconto: 'PERCENTUAL', valor: '10.00', descontoMaximo: '20.00' } as const
+    expect(calcularDesconto(69, cupom)).toBe(6.9)
+    expect(calcularDesconto(300, cupom)).toBe(20)
   })
 })

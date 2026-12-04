@@ -12,11 +12,16 @@ const cupomNaoEncontrado = () => new CupomInvalidoError("Cupom não encontrado. 
 
 const formatarDia = (dia: string) => dia.split("-").reverse().join("/");
 
-/** Desconto em centavos sobre a base (salgados + bebidas, sem a entrega). Nunca passa da base. */
-export function calcularDesconto(baseCentavos: number, tipo: TipoDesconto, valorCentavos: number) {
+/** Desconto em centavos sobre a base (salgados + bebidas, sem a entrega). Nunca passa da base nem do teto. */
+export function calcularDesconto(
+  baseCentavos: number,
+  tipo: TipoDesconto,
+  valorCentavos: number,
+  maximoCentavos: number | null = null,
+) {
   // PERCENTUAL: valorCentavos é o percentual x 100 (10% = 1000).
   const desconto = tipo === TipoDesconto.PERCENTUAL ? Math.round((baseCentavos * valorCentavos) / 10_000) : valorCentavos;
-  return Math.min(desconto, baseCentavos);
+  return Math.min(desconto, baseCentavos, maximoCentavos ?? baseCentavos);
 }
 
 /**
@@ -55,7 +60,11 @@ export async function validarCupom(codigo: string, telefone?: string, agora = ne
   // Exclusivo desativado sem nenhum uso (pelo painel).
   if (!cupom.ativo) throw cupomNaoEncontrado();
 
-  return { ...cupom, valorCentavos: paraCentavos(cupom.valor) };
+  return {
+    ...cupom,
+    valorCentavos: paraCentavos(cupom.valor),
+    maximoCentavos: cupom.descontoMaximo ? paraCentavos(cupom.descontoMaximo) : null,
+  };
 }
 
 // ---------- Painel ----------
@@ -68,6 +77,7 @@ const formatar = (c: Prisma.CupomGetPayload<{ include: typeof comUsos }>) => ({
   tipo: c.tipo,
   tipoDesconto: c.tipoDesconto,
   valor: c.valor.toFixed(2),
+  descontoMaximo: c.descontoMaximo?.toFixed(2) ?? null,
   inicio: c.inicio,
   fim: c.fim,
   ativo: c.ativo,
@@ -93,6 +103,8 @@ export async function criarCupom(dados: CriarCupomInput) {
           tipo: dados.tipo,
           tipoDesconto: dados.tipoDesconto,
           valor: dados.valor.toFixed(2),
+          // Teto só faz sentido no percentual.
+          descontoMaximo: dados.tipoDesconto === TipoDesconto.PERCENTUAL ? (dados.descontoMaximo?.toFixed(2) ?? null) : null,
           inicio: porPeriodo ? dados.inicio : null,
           fim: porPeriodo ? dados.fim : null,
         },

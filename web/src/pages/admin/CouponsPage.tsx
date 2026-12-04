@@ -50,11 +50,13 @@ function CouponForm({ onSaved, onCancel }: { onSaved: (cupom: CupomAdmin) => voi
   const [tipo, setTipo] = useState<TipoCupom>('UNICO')
   const [tipoDesconto, setTipoDesconto] = useState<TipoDesconto>('PERCENTUAL')
   const [valorTexto, setValorTexto] = useState('')
+  const [maximoTexto, setMaximoTexto] = useState('')
   const [inicio, setInicio] = useState(todayISO())
   const [fim, setFim] = useState('')
   const [saving, setSaving] = useState(false)
   const [erro, setErro] = useState('')
   const percentual = tipoDesconto === 'PERCENTUAL'
+  const maximoOpcional = tipo === 'EXCLUSIVO'
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -63,6 +65,12 @@ function CouponForm({ onSaved, onCancel }: { onSaved: (cupom: CupomAdmin) => voi
     if (valor === null || valor <= 0) return setErro('Informe o valor do desconto.')
     if (!hasMaxTwoDecimals(valor)) return setErro('Use no máximo 2 casas decimais no desconto.')
     if (percentual && valor > 100) return setErro('O percentual deve ser de no máximo 100.')
+    const maximo = percentual && maximoTexto.trim() ? parseMoney(maximoTexto) : undefined
+    if (percentual) {
+      if (maximo === undefined && !maximoOpcional) return setErro('Informe o desconto máximo em reais.')
+      if (maximo !== undefined && (maximo === null || maximo <= 0)) return setErro('O desconto máximo deve ser maior que zero.')
+      if (maximo != null && !hasMaxTwoDecimals(maximo)) return setErro('Use no máximo 2 casas decimais no desconto máximo.')
+    }
     if (tipo === 'PERIODO') {
       if (!inicio || !fim) return setErro('Informe o primeiro e o último dia de validade.')
       if (fim < inicio) return setErro('O último dia não pode ser antes do primeiro.')
@@ -72,7 +80,7 @@ function CouponForm({ onSaved, onCancel }: { onSaved: (cupom: CupomAdmin) => voi
     setSaving(true)
     setErro('')
     try {
-      onSaved(await api.criarCupom({ codigo, tipo, tipoDesconto, valor, ...(tipo === 'PERIODO' && { inicio, fim }) }))
+      onSaved(await api.criarCupom({ codigo, tipo, tipoDesconto, valor, ...(maximo != null && { descontoMaximo: maximo }), ...(tipo === 'PERIODO' && { inicio, fim }) }))
     } catch (err) {
       setErro(err instanceof Error ? err.message : 'Não foi possível salvar o cupom.')
       setSaving(false)
@@ -112,6 +120,14 @@ function CouponForm({ onSaved, onCancel }: { onSaved: (cupom: CupomAdmin) => voi
         <Input id="cupom-valor" value={valorTexto} inputMode="decimal" placeholder={percentual ? '10' : '5,00'} onChange={(e) => limparErro(setValorTexto)(e.target.value)} />
         <p className="field__hint">Aplicado sobre salgados e bebidas; a taxa de entrega não tem desconto.</p>
       </div>
+
+      {percentual && (
+        <div className="field">
+          <Label htmlFor="cupom-maximo">Desconto máximo (R$){maximoOpcional && ' (opcional)'}</Label>
+          <Input id="cupom-maximo" value={maximoTexto} inputMode="decimal" placeholder="20,00" onChange={(e) => limparErro(setMaximoTexto)(e.target.value)} />
+          <p className="field__hint">Limite em reais: o percentual nunca desconta mais do que isto, por maior que seja o pedido.</p>
+        </div>
+      )}
 
       <div className="form-actions">
         <Button type="submit" disabled={saving}><Check /> {saving ? 'Salvando...' : 'Cadastrar cupom'}</Button>

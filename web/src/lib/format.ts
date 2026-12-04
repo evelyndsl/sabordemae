@@ -7,11 +7,12 @@ const brl = new Intl.NumberFormat("pt-BR", {
 export const formatPrice = (value: number | string) =>
   brl.format(typeof value === "string" ? parseFloat(value) : value);
 
-/** "10% de desconto" ou "R$ 5,00 de desconto". */
-export const textoCupom = (cupom: Cupom) =>
-  cupom.tipoDesconto === "PERCENTUAL"
-    ? `${Number(cupom.valor).toLocaleString("pt-BR")}% de desconto`
-    : `${formatPrice(cupom.valor)} de desconto`;
+/** "10% de desconto (até R$ 20,00)" ou "R$ 5,00 de desconto". */
+export const textoCupom = (cupom: Cupom) => {
+  if (cupom.tipoDesconto !== "PERCENTUAL") return `${formatPrice(cupom.valor)} de desconto`;
+  const teto = cupom.descontoMaximo ? ` (até ${formatPrice(cupom.descontoMaximo)})` : "";
+  return `${Number(cupom.valor).toLocaleString("pt-BR")}% de desconto${teto}`;
+};
 
 const diaBR = (iso: string) => iso.split("-").reverse().join("/");
 

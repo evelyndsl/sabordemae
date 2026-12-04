@@ -62,6 +62,8 @@ model Cupom {
   tipoDesconto TipoDesconto
   // PERCENTUAL: 10.00 = 10%. VALOR: reais.
   valor        Decimal      @db.Decimal(10, 2)
+  // Só PERCENTUAL: teto do desconto em reais. Obrigatório em UNICO e PERIODO.
+  descontoMaximo Decimal?   @db.Decimal(10, 2)
   // Primeiro e último dia de validade (AAAA-MM-DD, Brasília, inclusive). Nulo = sem limite.
   inicio       String?      @db.VarChar(10)
   fim          String?      @db.VarChar(10)

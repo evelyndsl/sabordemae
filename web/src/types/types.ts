@@ -166,6 +166,8 @@ export interface Cupom {
   tipoDesconto: TipoDesconto
   /** PERCENTUAL: "10.00" = 10%. VALOR: reais. */
   valor: string
+  /** Teto do desconto percentual, em reais (null = sem teto). */
+  descontoMaximo: string | null
 }
 
 export type TipoCupom = 'UNICO' | 'PERIODO' | 'EXCLUSIVO'
@@ -192,6 +194,8 @@ export interface CriarCupomBody {
   tipo: TipoCupom
   tipoDesconto: TipoDesconto
   valor: number
+  /** Só percentual; obrigatório em uso único e por período. */
+  descontoMaximo?: number
   inicio?: string
   fim?: string
 }

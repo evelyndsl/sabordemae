@@ -12,7 +12,12 @@ export const cuponsRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (request) => {
       const cupom = await validarCupom(request.body.codigo, request.body.telefone);
-      return { codigo: cupom.codigo, tipoDesconto: cupom.tipoDesconto, valor: cupom.valor.toFixed(2) };
+      return {
+        codigo: cupom.codigo,
+        tipoDesconto: cupom.tipoDesconto,
+        valor: cupom.valor.toFixed(2),
+        descontoMaximo: cupom.descontoMaximo?.toFixed(2) ?? null,
+      };
     },
   );
 };
