@@ -1,8 +1,9 @@
-import { FormaPagamento, StatusPedido, TipoEntrega } from "../generated/prisma/enums.js";
+import { FormaPagamento, StatusPedido, TipoCupom, TipoEntrega } from "../generated/prisma/enums.js";
 import { gerarCodigoPedido } from "../lib/codigo.js";
 import { NaoEncontradoError, RegraDeNegocioError, codigoErroPrisma } from "../lib/errors.js";
 import { prisma } from "../lib/prisma.js";
 import type { CriarPedidoInput } from "../schemas/pedido.js";
+import { calcularDesconto, chaveDeUso, validarCupom } from "./cupons.js";
 import { validarPedidoNoFuncionamento } from "./funcionamento.js";
 import { calcularPreco, paraCentavos } from "./preco.js";
 import { calcularPrazoPix } from "./prazoPix.js";
@@ -90,7 +91,17 @@ export async function criarPedido(input: CriarPedidoInput) {
     (soma, b) => soma + Math.round(Number(b.valorUnitario) * 100) * b.quantidade,
     0,
   );
-  const totalCentavos = preco.totalCentavos + totalBebidasCentavos;
+  // O cupom vale sobre salgados + bebidas; a entrega não tem desconto.
+  const cupom = input.cupom ? await validarCupom(input.cupom, input.telefone) : null;
+  const descontoCentavos = cupom
+    ? calcularDesconto(
+        preco.subtotalCentavos + totalBebidasCentavos,
+        cupom.tipoDesconto,
+        cupom.valorCentavos,
+        cupom.maximoCentavos,
+      )
+    : 0;
+  const totalCentavos = preco.totalCentavos + totalBebidasCentavos - descontoCentavos;
 
   // Pedido misto vira um único item sem sabor.
   const itens =
@@ -120,7 +131,7 @@ export async function criarPedido(input: CriarPedidoInput) {
 
   for (let tentativa = 1; ; tentativa++) {
     try {
-      return await prisma.pedido.create({
+      const criacao = prisma.pedido.create({
         data: {
           codigo: gerarCodigoPedido(),
           nomeCliente: input.nomeCliente,
@@ -143,14 +154,30 @@ export async function criarPedido(input: CriarPedidoInput) {
           subtotal: paraDecimal(preco.subtotalCentavos),
           taxaEntrega: paraDecimal(preco.taxaEntregaCentavos),
           total: paraDecimal(totalCentavos),
+          ...(cupom && {
+            cupomId: cupom.id,
+            cupomCodigo: cupom.codigo,
+            cupomUso: chaveDeUso(cupom, input.telefone),
+            desconto: paraDecimal(descontoCentavos),
+          }),
           bebidas: { create: bebidasPedidas },
           itens: { create: itens },
         },
         include: incluirItens,
       });
+      if (cupom?.tipo !== TipoCupom.EXCLUSIVO) return await criacao;
+      // Uso exclusivo: o cupom é desativado junto com a criação do pedido (ou acontecem os dois, ou nenhum).
+      const [pedido] = await prisma.$transaction([
+        criacao,
+        prisma.cupom.update({ where: { id: cupom.id }, data: { ativo: false, desativadoEm: new Date() } }),
+      ]);
+      return pedido;
     } catch (err) {
-      // Colisão do código único: sorteia outro.
-      if (!codigoDuplicado(err) || tentativa >= TENTATIVAS_CODIGO) throw err;
+      if (!codigoDuplicado(err)) throw err;
+      // Outro pedido pode ter usado o cupom neste instante: se for o caso, avisa o cliente.
+      if (cupom) await validarCupom(cupom.codigo, input.telefone);
+      // Senão foi colisão do código do pedido: sorteia outro.
+      if (tentativa >= TENTATIVAS_CODIGO) throw err;
     }
   }
 }

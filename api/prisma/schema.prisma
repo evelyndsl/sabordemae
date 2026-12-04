@@ -39,6 +39,41 @@ enum StatusPedido {
   FINALIZADO
 }
 
+enum TipoCupom {
+  // Um único uso no total.
+  UNICO
+  // Vale de um dia a outro, com um uso por cliente.
+  PERIODO
+  // De presente para um cliente: um único uso, que desativa o cupom de vez.
+  EXCLUSIVO
+}
+
+enum TipoDesconto {
+  PERCENTUAL
+  VALOR
+}
+
+// Cupom de desconto, aplicado sobre salgados + bebidas (a entrega não tem desconto).
+model Cupom {
+  id           Int          @id @default(autoincrement())
+  // Em maiúsculas.
+  codigo       String       @unique @db.VarChar(30)
+  tipo         TipoCupom
+  tipoDesconto TipoDesconto
+  // PERCENTUAL: 10.00 = 10%. VALOR: reais.
+  valor        Decimal      @db.Decimal(10, 2)
+  // Só PERCENTUAL: teto do desconto em reais. Obrigatório em UNICO e PERIODO.
+  descontoMaximo Decimal?   @db.Decimal(10, 2)
+  // Primeiro e último dia de validade (AAAA-MM-DD, Brasília, inclusive). Nulo = sem limite.
+  inicio       String?      @db.VarChar(10)
+  fim          String?      @db.VarChar(10)
+  ativo        Boolean      @default(true)
+  // Quando foi desativado (nulo = ativo). 30 dias sem valer e o cupom é apagado.
+  desativadoEm DateTime?
+  criadoEm     DateTime     @default(now())
+  pedidos      Pedido[]
+}
+
 model Sabor {
   id    Int          @id @default(autoincrement())
   nome  String       @unique @db.VarChar(80)
@@ -149,6 +184,13 @@ model Pedido {
   subtotal             Decimal        @db.Decimal(10, 2)
   taxaEntrega          Decimal        @db.Decimal(10, 2)
   total                Decimal        @db.Decimal(10, 2)
+  // Cupom usado (o desconto já está abatido do total).
+  cupomId              Int?
+  cupom                Cupom?         @relation(fields: [cupomId], references: [id], onDelete: SetNull)
+  cupomCodigo          String?        @db.VarChar(30)
+  // Impede o reuso: id do cupom (uso único ou exclusivo) ou id:telefone (um uso por cliente).
+  cupomUso             String?        @unique @db.VarChar(40)
+  desconto             Decimal        @default(0) @db.Decimal(10, 2)
   // Só para pedidos sem horário agendado: tempo de preparo informado pelo admin e a previsão resultante.
   tempoPreparoMin      Int?
   previsaoEm           DateTime?

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calcularPreco, quantidadeValida } from '@/lib/preco'
+import { calcularDesconto, calcularPreco, quantidadeValida } from '@/lib/preco'
 import type { TaxasEntrega, Valores } from '@/types/types'
 
 // Mesmos valores e exemplos do api/APP.md.
@@ -48,5 +48,18 @@ describe('quantidadeValida', () => {
     expect(quantidadeValida(10, valores)).toBe(true)
     expect(quantidadeValida(1000, valores)).toBe(true)
     for (const invalida of [0, 5, 15, 10.5, 1010, NaN]) expect(quantidadeValida(invalida, valores)).toBe(false)
+  })
+})
+
+describe('calcularDesconto', () => {
+  it('percentual e valor fixo, sem passar da base', () => {
+    expect(calcularDesconto(44, { codigo: 'A', tipoDesconto: 'PERCENTUAL', valor: '10.00', descontoMaximo: null })).toBe(4.4)
+    expect(calcularDesconto(44, { codigo: 'B', tipoDesconto: 'VALOR', valor: '5.00', descontoMaximo: null })).toBe(5)
+    expect(calcularDesconto(13, { codigo: 'C', tipoDesconto: 'VALOR', valor: '50.00', descontoMaximo: null })).toBe(13)
+  })
+  it('limita o percentual ao desconto máximo', () => {
+    const cupom = { codigo: 'D', tipoDesconto: 'PERCENTUAL', valor: '10.00', descontoMaximo: '20.00' } as const
+    expect(calcularDesconto(69, cupom)).toBe(6.9)
+    expect(calcularDesconto(300, cupom)).toBe(20)
   })
 })

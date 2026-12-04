@@ -1,4 +1,4 @@
-import type { TaxasEntrega, TipoEntrega, Valores } from '@/types/types'
+import type { Cupom, TaxasEntrega, TipoEntrega, Valores } from '@/types/types'
 
 // Prévia do preço para o cliente. O valor oficial é sempre calculado pela API ao criar o pedido.
 
@@ -28,4 +28,13 @@ export function calcularPreco(qtd: number, tipo: TipoEntrega, valores: Valores, 
   }
 
   return { subtotal: subtotal / 100, taxa: taxa / 100, total: (subtotal + taxa) / 100 }
+}
+
+/** Desconto do cupom, em reais, sobre a base (salgados + bebidas, sem a entrega). Mesma conta da API. */
+export function calcularDesconto(base: number, cupom: Cupom) {
+  const baseCentavos = Math.round(base * 100)
+  const valor = toCents(cupom.valor)
+  const desconto = cupom.tipoDesconto === 'PERCENTUAL' ? Math.round((baseCentavos * valor) / 10_000) : valor
+  const maximo = cupom.descontoMaximo ? toCents(cupom.descontoMaximo) : baseCentavos
+  return Math.min(desconto, baseCentavos, maximo) / 100
 }

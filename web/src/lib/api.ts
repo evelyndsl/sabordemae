@@ -1,11 +1,15 @@
 import type {
+  AtualizarCupomBody,
   Bebida,
   BebidasAdmin,
   Catalogo,
   Cores,
   Funcionamento,
   Marca,
+  CriarCupomBody,
   CriarPedidoBody,
+  Cupom,
+  CupomAdmin,
   Pedido,
   PedidoAdmin,
   Pix,
@@ -140,6 +144,8 @@ export const api = {
     return { sabores, bebidas, valores, tempo, taxas, pix, funcionamento }
   },
   criarPedido: (body: CriarPedidoBody) => request<Pedido>('/pedido', { method: 'POST', body }),
+  validarCupom: (codigo: string, telefone?: string) =>
+    request<Cupom>('/cupom/validar', { method: 'POST', body: { codigo, telefone } }),
   buscarPedido: (codigo: string) => request<Pedido>(`/pedido/${encodeURIComponent(codigo)}`),
 
   // Admin
@@ -151,6 +157,11 @@ export const api = {
   criarSabor: (nome: string) => request<SaborAdmin>('/sabores', { method: 'POST', auth: true, body: { nome } }),
   atualizarSabor: (id: number, dados: { nome?: string; ativo?: boolean }) =>
     request<SaborAdmin>(`/sabores/${id}`, { method: 'PATCH', auth: true, body: dados }),
+  cuponsAdmin: () => request<CupomAdmin[]>('/admin/cupons', { auth: true }),
+  criarCupom: (body: CriarCupomBody) => request<CupomAdmin>('/cupons', { method: 'POST', auth: true, body }),
+  atualizarCupom: (id: number, body: AtualizarCupomBody) =>
+    request<CupomAdmin>(`/cupons/${id}`, { method: 'PATCH', auth: true, body }),
+  excluirCupom: (id: number) => request<void>(`/cupons/${id}`, { method: 'DELETE', auth: true }),
   bebidasAdmin: () => request<BebidasAdmin>('/admin/bebidas', { auth: true }),
   salvarVendaBebidas: (ativa: boolean) =>
     request<{ vendaAtiva: boolean }>('/bebidas/venda', { method: 'PUT', auth: true, body: { ativa } }),

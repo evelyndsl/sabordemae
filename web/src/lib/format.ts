@@ -1,4 +1,4 @@
-import type { FormaPagamento, StatusPedido, TipoEntrega } from "@/types/types";
+import type { Cupom, CupomAdmin, FormaPagamento, StatusPedido, TipoEntrega } from "@/types/types";
 
 const brl = new Intl.NumberFormat("pt-BR", {
   style: "currency",
@@ -6,6 +6,31 @@ const brl = new Intl.NumberFormat("pt-BR", {
 });
 export const formatPrice = (value: number | string) =>
   brl.format(typeof value === "string" ? parseFloat(value) : value);
+
+/** "10% de desconto (até R$ 20,00)" ou "R$ 5,00 de desconto". */
+export const textoCupom = (cupom: Cupom) => {
+  if (cupom.tipoDesconto !== "PERCENTUAL") return `${formatPrice(cupom.valor)} de desconto`;
+  const teto = cupom.descontoMaximo ? ` (até ${formatPrice(cupom.descontoMaximo)})` : "";
+  return `${Number(cupom.valor).toLocaleString("pt-BR")}% de desconto${teto}`;
+};
+
+const diaBR = (iso: string) => iso.split("-").reverse().join("/");
+
+/** Validade mostrada no painel. */
+export const textoValidadeCupom = (c: CupomAdmin) => {
+  if (c.tipo === "UNICO") return "uso único";
+  if (c.tipo === "EXCLUSIVO") return "uso exclusivo";
+  return `de ${diaBR(c.inicio ?? "")} a ${diaBR(c.fim ?? "")}, um uso por cliente`;
+};
+
+/** Situação do cupom no painel, no dia informado (AAAA-MM-DD). */
+export function situacaoCupom(c: CupomAdmin, hoje: string) {
+  if (c.tipo !== "PERIODO" && c.usos > 0) return "Usado";
+  if (c.fim && hoje > c.fim) return "Expirado";
+  if (!c.ativo) return "Desativado";
+  if (c.inicio && hoje < c.inicio) return "Agendado";
+  return "Ativo";
+}
 
 /** "maria da silva" -> "Maria Da Silva". Só mexe na inicial: o resto fica como o cliente digitou ("XV"). */
 export const capitalizarPalavras = (texto: string) =>

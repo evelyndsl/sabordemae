@@ -12,6 +12,7 @@ import OrderDetailPage from '@/pages/admin/OrderDetailPage'
 import PixPage from '@/pages/admin/PixPage'
 import PricingPage from '@/pages/admin/PricingPage'
 import SettingsPage from '@/pages/admin/SettingsPage'
+import CouponsPage from '@/pages/admin/CouponsPage'
 import CookiesPage from '@/pages/CookiesPage'
 import PrivacyPage from '@/pages/PrivacyPage'
 import TermsPage from '@/pages/TermsPage'
@@ -39,6 +40,7 @@ export default function App() {
               <Route path="pedidos/:codigo" element={<OrderDetailPage />} />
               <Route path="sabores" element={<FlavorsPage />} />
               <Route path="bebidas" element={<DrinksPage />} />
+              <Route path="cupons" element={<CouponsPage />} />
               <Route path="precos" element={<PricingPage />} />
               <Route path="funcionamento" element={<FuncionamentoPage />} />
               <Route path="pix" element={<PixPage />} />

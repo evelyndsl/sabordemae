@@ -127,6 +127,22 @@ Todo pedido (agendado ou "assim que ficar pronto") começa em `PEDIDO_RECEBIDO`.
 
 Não há cron nem processo em segundo plano: a mudança é gravada na primeira consulta depois do prazo (`GET /pedidos`, `GET /pedido/:codigo` ou `PUT /pedido/:codigo/status`).
 
+## Cupons de desconto
+
+O desconto vale sobre salgados + bebidas; a taxa de entrega não tem desconto. `POST /cupom/validar` `{ codigo, telefone? }` (público, 20/min) confere o cupom sem consumir o uso, e `POST /pedido` aceita o campo opcional `cupom`. A resposta do pedido traz `cupom` e `desconto`.
+
+- `UNICO`: um único uso no total.
+- `EXCLUSIVO` (uso exclusivo, para presentear um cliente): um único uso no total; o cupom é desativado junto com a criação do pedido e não pode ser reativado. Se o pedido for excluído, ele continua desativado, mas pode ser reativado no painel.
+- `PERIODO`: vale de `inicio` a `fim` (`AAAA-MM-DD`, Brasília, inclusive, contados no dia em que o pedido é feito), com um uso por cliente (telefone).
+- `tipoDesconto`: `PERCENTUAL` (`valor` 10 = 10%) ou `VALOR` (reais).
+- `descontoMaximo` (reais): teto do desconto percentual. Obrigatório em `UNICO` e `PERIODO`, opcional em `EXCLUSIVO`, ignorado em `VALOR`. Cupons criados antes dessa regra seguem sem teto.
+
+Excluir o pedido libera o uso do cupom.
+
+**Limpeza automática:** o cron diário das 22h também apaga os cupons que não valem mais há 30 dias: desativados (contados da desativação; os que já estavam desativados contam da migration), `UNICO` e `EXCLUSIVO` já usados (contados do pedido) e `PERIODO` expirados (contados de `fim`). Os pedidos mantêm o código e o desconto. Reativar um cupom zera o prazo.
+
+Cadastro pelo painel (**Cupons**), com as rotas do admin `GET /admin/cupons`, `POST /cupons` `{ codigo, tipo, tipoDesconto, valor, descontoMaximo?, inicio?, fim? }`, `PATCH /cupons/{id}` `{ ativo?, inicio?, fim? }` e `DELETE /cupons/{id}` (só cupom nunca usado; senão 409). Código e desconto não são editáveis depois de criado. Nos cupons por período, `fim` pode mudar sempre (sem ficar no passado) e `inicio` só enquanto o cupom nunca foi usado.
+
 ## Rotas
 
 | Método | Rota | Acesso |
@@ -138,7 +154,7 @@ Não há cron nem processo em segundo plano: a mudança é gravada na primeira c
 | POST | `/pedido` (limite: 10/min) | público |
 | GET | `/pedido/:codigo` | público |
 | POST | `/auth/login` (limite: 5/min) | público |
-| GET | `/cron/finalizar-pedidos` (devolve `{ finalizados }`) | `CRON_SECRET` |
+| GET | `/cron/finalizar-pedidos` (devolve `{ finalizados, cuponsApagados }`) | `CRON_SECRET` |
 | GET | `/pedidos`, `/admin/sabores`, `/admin/bebidas` (todas, com `vendaAtiva`) | admin |
 | PUT | `/pedido/:codigo/status`, `/pedido/:codigo/tempo-preparo` | admin |
 | PUT | `/tempo-preparo`, `/taxa-entrega`, `/pix`, `/valores`, `/funcionamento`, `/ferias` | admin |
