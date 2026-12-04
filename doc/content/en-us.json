@@ -4,8 +4,8 @@
     "version": "1.0.0",
     "language": "en-us",
     "languageName": "English",
-    "generatedAt": "2026-12-02",
-    "sourceCommit": "6d735c1",
+    "generatedAt": "2026-12-04",
+    "sourceCommit": "33fb3dd",
     "repository": "https://github.com/evelyndsl/sabordemae"
   },
   "ui": {
@@ -35,7 +35,7 @@
         },
         {
           "type": "paragraph",
-          "text": "**Sabor de Mãe** is a delivery application for a single shop (no multi-tenancy) that sells mini savory snacks. Customers build an order by choosing a **quantity** (in steps of 10) and, optionally, the **flavors**; choose the **drinks** (or tick that they want none); pick **delivery** or **pickup**; and pay with cash, card (in person) or **Pix** (they copy the key and send the receipt by WhatsApp). The owner receives orders in a dashboard, updates each order status and configures prices, opening hours, Pix and the brand look."
+          "text": "**Sabor de Mãe** is a delivery application for a single shop (no multi-tenancy) that sells mini savory snacks. Customers build an order by choosing a **quantity** (in steps of 10) and, optionally, the **flavors**; choose the **drinks** (or tick that they want none); pick **delivery** or **pickup**; and pay with cash, card (in person) or **Pix** (they copy the key and send the receipt by WhatsApp). The owner receives orders in a dashboard, updates each order status and configures prices, opening hours, Pix and the brand look. The customer can also apply a **discount coupon** to the order."
         },
         {
           "type": "heading",
@@ -88,8 +88,12 @@
               "text": "Optional drinks on the order, with photo and quantity per drink; the owner turns sales on and off."
             },
             {
+              "title": "Discount coupons",
+              "text": "Single use, date range or exclusive; percentage (capped in reais) or fixed amount."
+            },
+            {
               "title": "Owner dashboard",
-              "text": "Orders, status, flavors, drinks, prices, Pix, opening rules and brand (logo and colors)."
+              "text": "Orders, statuses, flavors, drinks, prices, coupons, Pix, opening hours and brand (logo and colors)."
             },
             {
               "title": "New-order alert",
@@ -97,7 +101,7 @@
             },
             {
               "title": "Automatic statuses",
-              "text": "Scheduled orders (cash or card) become “Order received”; orders already out are finished every day at 11 pm."
+              "text": "Every order starts as “Order received” and moves on by itself after 1 minute; orders already out are finished every day at 10 pm."
             },
             {
               "title": "Privacy (LGPD)",
@@ -118,7 +122,7 @@
           "type": "callout",
           "variant": "info",
           "title": "About this documentation",
-          "text": "Updated up to commit `6d735c1` on branch `update/novo-status-do-pedido` (LGPD, vacations, time-based delivery pause, automatic finishing and the “Order received” status). This documentation is also published at <https://sabordemae-doc.vercel.app/>."
+          "text": "Up to date with commit `33fb3dd` on branch `feat/cupom-de-desconto` (discount coupons with automatic cleanup, new status flow and finishing at 10 pm). This documentation is also published at <https://sabordemae-doc.vercel.app/>."
         },
         {
           "type": "callout",
@@ -345,7 +349,7 @@
           "type": "list",
           "items": [
             "**Vercel:** two projects (API and web). The API runs as a serverless function.",
-            "**Vercel Cron:** calls the API once a day to finish orders that have already left.",
+            "**Vercel Cron:** once a day it calls the API to finish orders already out and delete coupons that stopped being valid 30 days ago.",
             "**Neon:** PostgreSQL. Direct string for migrations, `-pooler` string for the serverless API.",
             "**GitHub Actions:** API and web tests on every push/PR.",
             "**ntfy** (optional): new-order push on the owner’s phone."
@@ -366,7 +370,7 @@
         },
         {
           "type": "mermaid",
-          "code": "flowchart LR\n  C[\"Customer (browser)\"] -->|HTTPS| W[\"Web: React + Vite (Vercel)\"]\n  L[\"Owner (browser)\"] -->|HTTPS| W\n  W -->|\"JSON + admin JWT\"| A[\"API: Fastify (Vercel serverless)\"]\n  VC[\"Vercel Cron\"] -->|\"11 pm, with CRON_SECRET\"| A\n  A -->|Prisma| D[(\"PostgreSQL - Neon\")]\n  A -.->|\"optional alert\"| N[\"ntfy.sh\"]\n  C -.->|\"Pix receipt\"| WA[\"Shop WhatsApp\"]",
+          "code": "flowchart LR\n  C[\"Customer (browser)\"] -->|HTTPS| W[\"Web: React + Vite (Vercel)\"]\n  L[\"Owner (browser)\"] -->|HTTPS| W\n  W -->|\"JSON + admin JWT\"| A[\"API: Fastify (Vercel serverless)\"]\n  VC[\"Vercel Cron\"] -->|\"10 pm, with CRON_SECRET\"| A\n  A -->|Prisma| D[(\"PostgreSQL - Neon\")]\n  A -.->|\"optional alert\"| N[\"ntfy.sh\"]\n  C -.->|\"Pix receipt\"| WA[\"Shop WhatsApp\"]",
           "caption": "Components and integrations. Dashed arrows are optional or manual."
         },
         {
@@ -405,7 +409,7 @@
             [
               "Services",
               "`src/services/`",
-              "Business rules: pricing, orders, drinks, opening rules, Pix deadline, catalog, brand, auth, notification."
+              "Business rules: price, orders, drinks, coupons, opening hours, Pix deadline, catalog, brand, auth, notification."
             ],
             [
               "Plugins",
@@ -466,7 +470,7 @@
         },
         {
           "type": "mermaid",
-          "code": "sequenceDiagram\n  actor Cus as Customer\n  participant Web as Web\n  participant API as API\n  participant DB as PostgreSQL\n  participant Ntfy as ntfy\n  Cus->>Web: opens /pedido\n  Web->>API: GET sabores, bebidas, valores, taxa-entrega, pix, funcionamento\n  API-->>Web: catalog and rules\n  Cus->>Web: builds and submits the order\n  Web->>API: POST /pedido\n  API->>API: validates body, opening rules, flavors, drinks and change\n  API->>API: computes price and Pix deadline\n  API->>DB: saves order, items and drinks\n  API->>Ntfy: alert (optional, with timeout)\n  API-->>Web: 201 with code and total\n  Web-->>Cus: redirects to /pedido/CODE",
+          "code": "sequenceDiagram\n  actor Cus as Customer\n  participant Web as Web\n  participant API as API\n  participant DB as PostgreSQL\n  participant Ntfy as ntfy\n  Cus->>Web: opens /pedido\n  Web->>API: GET sabores, bebidas, valores, taxa-entrega, pix, funcionamento\n  API-->>Web: catalog and rules\n  Cus->>Web: builds and submits the order\n  Web->>API: POST /pedido\n  API->>API: validates body, opening rules, flavors, drinks, coupon and change\n  API->>API: computes price and Pix deadline\n  API->>DB: saves order, items and drinks\n  API->>Ntfy: alert (optional, with timeout)\n  API-->>Web: 201 with code and total\n  Web-->>Cus: redirects to /pedido/CODE",
           "caption": "The price shown in the front end is only a preview; the official amount comes from the API."
         },
         {
@@ -476,15 +480,15 @@
         },
         {
           "type": "paragraph",
-          "text": "The path depends on the payment method (Pix has two extra steps) and on the type (delivery goes through “on the way”, pickup through “ready for pickup”). The admin may **go back one step** to fix a wrong click, but cannot use a step that does not exist for that order. **Scheduled** orders paid in cash or by card also have the `PEDIDO_RECEBIDO` step."
+          "text": "Every order starts in `PEDIDO_RECEBIDO`. The path depends on the payment method (Pix has two extra steps) and on the type (delivery goes through “on the way”, pickup through “ready for pickup”). The admin may **go back one step** to fix a wrong click, but cannot use a step that does not exist for that order."
         },
         {
           "type": "mermaid",
-          "code": "flowchart LR\n  subgraph SP[\"Pix\"]\n    AP[\"AGUARDANDO_PAGAMENTO\"] --> PA[\"PAGAMENTO_APROVADO\"] --> EP1[\"EM_PRODUCAO\"]\n  end\n  subgraph SO[\"Cash or card\"]\n    AG[\"AGUARDANDO\"] -->|\"scheduled, after 1 min\"| RB[\"PEDIDO_RECEBIDO\"] --> EP2[\"EM_PRODUCAO\"]\n    AG -->|\"no set time\"| EP2\n  end\n  EP1 --> S{\"Type\"}\n  EP2 --> S\n  S -->|ENTREGA| ER[\"EM_ROTA_ENTREGA\"] --> F[\"FINALIZADO\"]\n  S -->|RETIRADA| PR[\"PRONTO_RETIRADA\"] --> F"
+          "code": "flowchart LR\n  PR0[\"PEDIDO_RECEBIDO\"] -->|\"Pix, after 1 min\"| AP[\"AGUARDANDO_PAGAMENTO\"]\n  PR0 -->|\"cash or card, after 1 min\"| AG[\"AGUARDANDO\"]\n  AP -->|\"admin approves\"| PA[\"PAGAMENTO_APROVADO\"]\n  PA -->|\"after 1 min\"| AG\n  AG --> EP[\"EM_PRODUCAO\"]\n  EP --> S{\"Type\"}\n  S -->|ENTREGA| ER[\"EM_ROTA_ENTREGA\"] --> F[\"FINALIZADO\"]\n  S -->|RETIRADA| PR[\"PRONTO_RETIRADA\"] --> F"
         },
         {
           "type": "paragraph",
-          "text": "Two changes happen without a click: `AGUARDANDO` → `PEDIDO_RECEBIDO` (scheduled orders) and, at 11 pm, `EM_ROTA_ENTREGA` or `PRONTO_RETIRADA` → `FINALIZADO`. Details in [Business rules](#/regras-de-negocio)."
+          "text": "Changes with no click: `PEDIDO_RECEBIDO` → `AGUARDANDO_PAGAMENTO` (Pix) or `AGUARDANDO`, `PAGAMENTO_APROVADO` → `AGUARDANDO` and, at 10 pm, `EM_ROTA_ENTREGA` or `PRONTO_RETIRADA` → `FINALIZADO`. Details in [Business rules](#/regras-de-negocio)."
         },
         {
           "type": "heading",
@@ -513,7 +517,7 @@
       "id": "banco-de-dados",
       "group": "Architecture",
       "title": "Database",
-      "summary": "PostgreSQL managed by Prisma: 8 tables and 15 migrations.",
+      "summary": "PostgreSQL managed by Prisma: 9 tables and 23 migrations.",
       "blocks": [
         {
           "type": "heading",
@@ -522,7 +526,7 @@
         },
         {
           "type": "mermaid",
-          "code": "erDiagram\n  PEDIDO ||--|{ ITEM_PEDIDO : itens\n  SABOR |o--o{ ITEM_PEDIDO : sabor\n  PEDIDO ||--o{ ITEM_BEBIDA : bebidas\n  PEDIDO {\n    uuid id PK\n    string codigo UK\n    string nomeCliente\n    string telefone\n    enum tipoEntrega\n    enum formaPagamento\n    enum status\n    int quantidadeTotal\n    decimal total\n    datetime horarioAgendado\n    datetime recebidoEm\n    datetime criadoEm\n  }\n  ITEM_PEDIDO {\n    int id PK\n    uuid pedidoId FK\n    int saborId FK\n    int quantidade\n  }\n  SABOR {\n    int id PK\n    string nome UK\n    boolean ativo\n  }\n  FAIXA_PRECO {\n    int id PK\n    int quantidade UK\n    decimal valor\n  }\n  CONFIGURACAO {\n    int id PK\n    int tempoPreparoMinimoMin\n    decimal taxaEntregaAte49\n    string chavePix\n    string horarioAbertura\n    string feriasInicio\n    string feriasFim\n    string nomeMarca\n    json cores\n  }\n  BEBIDA {\n    int id PK\n    string nome\n    decimal preco\n    boolean ativo\n    bytes fotoDados\n  }\n  ITEM_BEBIDA {\n    int id PK\n    uuid pedidoId FK\n    string nome\n    decimal valorUnitario\n    int quantidade\n  }\n  ADMIN_USER {\n    int id PK\n    string usuario UK\n    string senhaHash\n  }"
+          "code": "erDiagram\n  PEDIDO ||--|{ ITEM_PEDIDO : itens\n  SABOR |o--o{ ITEM_PEDIDO : sabor\n  PEDIDO ||--o{ ITEM_BEBIDA : bebidas\n  CUPOM |o--o{ PEDIDO : orders\n  PEDIDO {\n    uuid id PK\n    string codigo UK\n    string nomeCliente\n    string telefone\n    enum tipoEntrega\n    enum formaPagamento\n    enum status\n    int quantidadeTotal\n    decimal total\n    datetime horarioAgendado\n    datetime recebidoEm\n    datetime pagamentoAprovadoEm\n    int cupomId FK\n    string cupomCodigo\n    string cupomUso UK\n    decimal desconto\n    datetime criadoEm\n  }\n  ITEM_PEDIDO {\n    int id PK\n    uuid pedidoId FK\n    int saborId FK\n    int quantidade\n  }\n  SABOR {\n    int id PK\n    string nome UK\n    boolean ativo\n  }\n  FAIXA_PRECO {\n    int id PK\n    int quantidade UK\n    decimal valor\n  }\n  CONFIGURACAO {\n    int id PK\n    int tempoPreparoMinimoMin\n    decimal taxaEntregaAte49\n    string chavePix\n    string horarioAbertura\n    string feriasInicio\n    string feriasFim\n    string nomeMarca\n    json cores\n  }\n  BEBIDA {\n    int id PK\n    string nome\n    decimal preco\n    boolean ativo\n    bytes fotoDados\n  }\n  ITEM_BEBIDA {\n    int id PK\n    uuid pedidoId FK\n    string nome\n    decimal valorUnitario\n    int quantidade\n  }\n  ADMIN_USER {\n    int id PK\n    string usuario UK\n    string senhaHash\n  }\n  CUPOM {\n    int id PK\n    string codigo UK\n    enum tipo\n    enum tipoDesconto\n    decimal valor\n    decimal descontoMaximo\n    string inicio\n    string fim\n    boolean ativo\n    datetime desativadoEm\n  }"
         },
         {
           "type": "paragraph",
@@ -589,17 +593,32 @@
             [
               "`status`",
               "enum StatusPedido",
-              "Starts at `AGUARDANDO_PAGAMENTO` (Pix) or `AGUARDANDO`."
+              "Starts as `PEDIDO_RECEBIDO`."
             ],
             [
               "`recebidoEm`",
               "timestamp",
-              "When the order moved to `PEDIDO_RECEBIDO` on its own. Once set, it does not move again."
+              "When the order left `PEDIDO_RECEBIDO` on its own (or the admin moved it back). Filled in = it will not move on its own."
+            ],
+            [
+              "`pagamentoAprovadoEm`",
+              "timestamp",
+              "Pix only: when it entered `PAGAMENTO_APROVADO`; 1 minute later it moves to `AGUARDANDO`."
             ],
             [
               "`quantidadeTotal`, `subtotal`, `taxaEntrega`, `total`",
               "int, decimal(10,2)",
-              "Computed on the server. `total` already includes the drinks."
+              "Computed on the server. `total` already includes drinks and has the discount taken off."
+            ],
+            [
+              "`cupomId`, `cupomCodigo`, `desconto`",
+              "int, varchar(30), decimal(10,2)",
+              "Coupon used. Code and discount stay on the order even if the coupon is deleted (`cupomId` becomes null)."
+            ],
+            [
+              "`cupomUso`",
+              "varchar(40), unique",
+              "Prevents reuse: coupon id (single use or exclusive) or `id:phone` (date range)."
             ],
             [
               "`tempoPreparoMin`, `previsaoEm`",
@@ -674,6 +693,51 @@
         },
         {
           "type": "heading",
+          "id": "cupom",
+          "text": "Coupon"
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Field",
+            "Type",
+            "Notes"
+          ],
+          "rows": [
+            [
+              "`codigo`",
+              "varchar(30), unique",
+              "Stored in uppercase."
+            ],
+            [
+              "`tipo`",
+              "enum TipoCupom",
+              "Single use, date range or exclusive."
+            ],
+            [
+              "`tipoDesconto`, `valor`",
+              "enum, decimal(10,2)",
+              "Percentage or amount in reais."
+            ],
+            [
+              "`descontoMaximo`",
+              "decimal(10,2)",
+              "Cap in reais for a percentage discount; null = no cap."
+            ],
+            [
+              "`inicio`, `fim`",
+              "varchar(10)",
+              "Date range only: `AAAA-MM-DD`, Brasília time, inclusive."
+            ],
+            [
+              "`ativo`, `desativadoEm`",
+              "boolean, timestamp",
+              "Coupon switch and when it was turned off (used by the cleanup)."
+            ]
+          ]
+        },
+        {
+          "type": "heading",
           "id": "config",
           "text": "Configuracao (single row)"
         },
@@ -740,7 +804,15 @@
             ],
             [
               "`StatusPedido`",
-              "`AGUARDANDO_PAGAMENTO`, `PAGAMENTO_APROVADO`, `AGUARDANDO`, `PEDIDO_RECEBIDO`, `EM_PRODUCAO`, `EM_ROTA_ENTREGA`, `PRONTO_RETIRADA`, `FINALIZADO`"
+              "`PEDIDO_RECEBIDO`, `AGUARDANDO_PAGAMENTO`, `PAGAMENTO_APROVADO`, `AGUARDANDO`, `EM_PRODUCAO`, `EM_ROTA_ENTREGA`, `PRONTO_RETIRADA`, `FINALIZADO`"
+            ],
+            [
+              "`TipoCupom`",
+              "`UNICO`, `PERIODO`, `EXCLUSIVO`"
+            ],
+            [
+              "`TipoDesconto`",
+              "`PERCENTUAL`, `VALOR`"
             ]
           ]
         },
@@ -751,7 +823,7 @@
         },
         {
           "type": "paragraph",
-          "text": "They live in `api/prisma/migrations/` (from `20261027182308_init` to `20261202180000_status_pedido_recebido`). In production use `npm run db:deploy`; `npm run db:migrate` creates a **new** migration and is for development only."
+          "text": "They live in `api/prisma/migrations/` (from `20261027182308_init` to `20261204150000_desconto_maximo_do_cupom`). In production use `npm run db:deploy`; `npm run db:migrate` creates a **new** migration and is for development only."
         },
         {
           "type": "callout",
@@ -908,6 +980,12 @@
             ],
             [
               "POST",
+              "`/cupom/validar`",
+              "public (20/min)",
+              "Checks a coupon without consuming it."
+            ],
+            [
+              "POST",
               "`/pedido`",
               "public (10/min)",
               "Creates an order."
@@ -928,7 +1006,7 @@
               "GET",
               "`/cron/finalizar-pedidos`",
               "`CRON_SECRET`",
-              "Finishes orders already out; called by Vercel Cron."
+              "Finishes orders already out and deletes old coupons; called by Vercel Cron."
             ],
             [
               "GET",
@@ -1055,6 +1133,24 @@
               "`/bebidas/:id/foto`",
               "admin",
               "Uploads or removes the photo."
+            ],
+            [
+              "GET",
+              "`/admin/cupons`",
+              "admin",
+              "All coupons and how many orders used each."
+            ],
+            [
+              "POST",
+              "`/cupons`",
+              "admin",
+              "Creates a coupon."
+            ],
+            [
+              "PATCH / DELETE",
+              "`/cupons/:id`",
+              "admin",
+              "Activates, deactivates, changes dates or deletes."
             ]
           ]
         },
@@ -1132,6 +1228,11 @@
               "`[{ bebidaId, quantidade }]`, 1 to 50 per drink, up to 30 items, no repeats. `[]` = no drink. **Required** while there are drinks for sale; may be omitted when none are for sale."
             ],
             [
+              "`cupom`",
+              "string",
+              "Optional, up to 30 characters, case-insensitive. Invalid or already used coupon = 400."
+            ],
+            [
               "`formaPagamento`",
               "`DINHEIRO` | `CARTAO` | `PIX`",
               "Obrigatório / Required"
@@ -1153,7 +1254,7 @@
           "type": "code",
           "language": "json",
           "title": "201 Created",
-          "code": "{\n  \"codigo\": \"K7M2QX9R\",\n  \"status\": \"AGUARDANDO_PAGAMENTO\",\n  \"nomeCliente\": \"Maria Silva\",\n  \"tipoEntrega\": \"ENTREGA\",\n  \"endereco\": \"Rua das Flores\",\n  \"numero\": \"123\",\n  \"bairro\": \"Centro\",\n  \"pontoReferencia\": null,\n  \"observacao\": null,\n  \"enderecoRetirada\": null,\n  \"horarioAgendado\": null,\n  \"tempoPreparoMin\": null,\n  \"previsaoEm\": null,\n  \"formaPagamento\": \"PIX\",\n  \"troco\": null,\n  \"instrucaoPix\": { \"imediato\": true, \"horasAntecedencia\": null, \"pagarAte\": null },\n  \"quantidadeTotal\": 50,\n  \"subtotal\": \"39.00\",\n  \"taxaEntrega\": \"5.00\",\n  \"bebidas\": [{ \"nome\": \"Coca-Cola 2L\", \"quantidade\": 2, \"valorUnitario\": \"12.00\", \"valor\": \"24.00\" }],\n  \"totalBebidas\": \"24.00\",\n  \"total\": \"68.00\",\n  \"criadoEm\": \"2026-11-11T14:00:00.000Z\",\n  \"itens\": [{ \"sabor\": \"Coxinha de frango\", \"quantidade\": 20 }, { \"sabor\": \"Bolinha de queijo\", \"quantidade\": 30 }]\n}"
+          "code": "{\n  \"codigo\": \"K7M2QX9R\",\n  \"status\": \"PEDIDO_RECEBIDO\",\n  \"nomeCliente\": \"Maria Silva\",\n  \"tipoEntrega\": \"ENTREGA\",\n  \"endereco\": \"Rua das Flores\",\n  \"numero\": \"123\",\n  \"bairro\": \"Centro\",\n  \"pontoReferencia\": null,\n  \"observacao\": null,\n  \"enderecoRetirada\": null,\n  \"horarioAgendado\": null,\n  \"tempoPreparoMin\": null,\n  \"previsaoEm\": null,\n  \"formaPagamento\": \"PIX\",\n  \"troco\": null,\n  \"instrucaoPix\": { \"imediato\": true, \"horasAntecedencia\": null, \"pagarAte\": null },\n  \"quantidadeTotal\": 50,\n  \"subtotal\": \"39.00\",\n  \"taxaEntrega\": \"5.00\",\n  \"bebidas\": [{ \"nome\": \"Coca-Cola 2L\", \"quantidade\": 2, \"valorUnitario\": \"12.00\", \"valor\": \"24.00\" }],\n  \"totalBebidas\": \"24.00\",\n  \"cupom\": null,\n  \"desconto\": \"0.00\",\n  \"total\": \"68.00\",\n  \"criadoEm\": \"2026-11-11T14:00:00.000Z\",\n  \"itens\": [{ \"sabor\": \"Coxinha de frango\", \"quantidade\": 20 }, { \"sabor\": \"Bolinha de queijo\", \"quantidade\": 30 }]\n}"
         },
         {
           "type": "table",
@@ -1168,7 +1269,7 @@
             ],
             [
               "400",
-              "Invalid data; shop closed, outside hours or no delivery that day; unavailable flavor or drink; drinks not chosen (when drinks are for sale); change amount lower than the total. Also: vacations (today or on the scheduled date), delivery inside a pause and number “S/N” without a reference point."
+              "Invalid data; shop closed, outside hours or no delivery that day; unavailable flavor or drink; drinks not chosen (when drinks are for sale); change amount lower than the total. Also: vacations (today or on the scheduled date), delivery inside a pause and number “S/N” without a reference point. Also: coupon that does not exist, is off, outside its dates or already used."
             ],
             [
               "429",
@@ -1183,7 +1284,7 @@
         },
         {
           "type": "paragraph",
-          "text": "Returns the order (same shape as the `201` above, **without** `telefone`). The code is upper-cased and must have 8 characters. Before answering, the API applies the automatic move to `PEDIDO_RECEBIDO` (so do `GET /pedidos` and `PUT /pedido/:codigo/status`)."
+          "text": "Returns the order (same shape as the `201` above, **without** `telefone`). The code is upper-cased and must have 8 characters. Before answering, the API applies the automatic status changes (so do `GET /pedidos` and `PUT /pedido/:codigo/status`)."
         },
         {
           "type": "table",
@@ -1278,7 +1379,7 @@
           "type": "list",
           "items": [
             "Only accepts steps that exist for that order (see [Main flows](#/fluxos)). `CANCELADO` does not exist.",
-            "`PEDIDO_RECEBIDO` only exists for **scheduled** orders paid in cash or by card; otherwise `400`.",
+            "`AGUARDANDO_PAGAMENTO` and `PAGAMENTO_APROVADO` only exist for Pix orders; for others, `400`.",
             "Going back a step is allowed; repeating the current status is too.",
             "`404` if the code does not exist; `400` if the step does not exist for that type/payment."
           ]
@@ -1376,7 +1477,7 @@
             ],
             [
               "`GET /cron/finalizar-pedidos`",
-              "Requires `Authorization: Bearer <CRON_SECRET>`. Answers `{ finalizados }`; without the right secret (or with no `CRON_SECRET` set), `401`."
+              "Requires `Authorization: Bearer <CRON_SECRET>`. Answers `{ finalizados, cuponsApagados }`; without the right secret (or with no `CRON_SECRET` set), `401`."
             ]
           ]
         },
@@ -1410,6 +1511,21 @@
             "`POST /bebidas` (admin) → `{ nome (2–80), preco }`, with `preco` in reais, greater than 0, up to 1000 and 2 decimals. Responds `201`.",
             "`PATCH /bebidas/:id` (admin) → any of `nome`, `preco` and `ativo` (at least one). `DELETE /bebidas/:id` deletes permanently (`204`); old orders keep their copy of the drink. `404` if the id does not exist.",
             "`PUT /bebidas/:id/foto` (admin) → `{ tipo: \"image/png\"|\"image/jpeg\"|\"image/webp\", dados: <base64> }`, up to 300 KB; the API checks the file’s real signature. `DELETE /bebidas/:id/foto` removes the photo."
+          ]
+        },
+        {
+          "type": "heading",
+          "id": "cupons-api",
+          "text": "Coupons"
+        },
+        {
+          "type": "list",
+          "items": [
+            "`POST /cupom/validar` (public, 20/min) → `{ codigo, telefone? }`; answers `{ codigo, tipoDesconto, valor, descontoMaximo }` or `400`.",
+            "`GET /admin/cupons` (admin) → list with `id`, `tipo`, `inicio`, `fim`, `ativo` and `usos`, plus the fields above.",
+            "`POST /cupons` (admin) → `{ codigo, tipo, tipoDesconto, valor, descontoMaximo?, inicio?, fim? }`. `201`; duplicate code = `409`.",
+            "`PATCH /cupons/:id` (admin) → `{ ativo?, inicio?, fim? }`. Code and discount cannot be edited.",
+            "`DELETE /cupons/:id` (admin) → only a never-used coupon (`204`); used = `409`."
           ]
         }
       ]
@@ -1577,6 +1693,22 @@
         },
         {
           "type": "heading",
+          "id": "cupons-regra",
+          "text": "Discount coupons"
+        },
+        {
+          "type": "list",
+          "items": [
+            "**Base:** the discount applies to snacks + drinks; delivery is never discounted, and the discount never exceeds the base.",
+            "**Types:** single use (one order in total), date range (one use per phone, between `inicio` and `fim`) and exclusive, meant as a gift to a customer (one use; turned off together with the order creation).",
+            "**Cap:** for percentages, `descontoMaximo` is required for single use and date range and optional for exclusive. E.g. 10% capped at R$ 20,00 gives R$ 6,90 on R$ 69,00 and R$ 20,00 on R$ 300,00.",
+            "**Reuse:** deleting the order frees the use. A used exclusive coupon cannot be reactivated; if the order is deleted it stays off, but can be reactivated in the panel.",
+            "**Cleanup:** the daily cron deletes coupons that stopped being valid 30 days ago (turned off, used single-use or exclusive, and expired date ranges). Orders keep the code and discount.",
+            "**Editing:** code and discount cannot change after creation. For date ranges, `fim` can always change and `inicio` only while unused. Source: `services/cupons.ts`."
+          ]
+        },
+        {
+          "type": "heading",
           "id": "endereco-regra",
           "text": "Delivery, pickup and address"
         },
@@ -1617,9 +1749,10 @@
         {
           "type": "list",
           "items": [
-            "**Order received:** a **scheduled** order paid in cash or by card moves from `AGUARDANDO` to `PEDIDO_RECEBIDO` **1 minute** after being placed. “Whenever it is ready” and Pix orders do not have this status.",
-            "The change is saved on the first query after the deadline, so on screen it may take a few more seconds. It happens only once (`recebidoEm`): if the admin goes back to `AGUARDANDO`, it stays there.",
-            "**Daily finishing:** at 11 pm (Brasília), orders in `EM_ROTA_ENTREGA` or `PRONTO_RETIRADA` move to `FINALIZADO`. Others do not change.",
+            "**Leaving “Order received”:** every order starts in `PEDIDO_RECEBIDO` and, **1 minute** later, moves to `AGUARDANDO_PAGAMENTO` (Pix) or `AGUARDANDO`.",
+            "**Payment approved:** moves to `AGUARDANDO` 1 minute after entering the step, even if the admin moves it back there. Orders without the stored date move on the first query.",
+            "The change is saved on the first query after the deadline, so on screen it may take a few more seconds. If the admin moves it back to `PEDIDO_RECEBIDO`, it stays there.",
+            "**Daily finishing:** at 10 pm (Brasília), orders in `EM_ROTA_ENTREGA` or `PRONTO_RETIRADA` move to `FINALIZADO`. Others do not change.",
             "Source: `services/pedidos.ts`, `routes/cron.ts`, `api/vercel.json`."
           ]
         },
@@ -1666,7 +1799,7 @@
         },
         {
           "type": "paragraph",
-          "text": "`precisaTroco` and `trocoPara` only apply to cash. With change, `trocoPara` is required and must be **greater than the order total** (drinks included); otherwise 400."
+          "text": "`precisaTroco` and `trocoPara` only apply to cash. With change, `trocoPara` is required and must be **greater than the order total** (drinks and the discount included); otherwise 400."
         },
         {
           "type": "heading",
@@ -1742,7 +1875,7 @@
             [
               "`CRON_SECRET`",
               "in production",
-              "Secret for `GET /cron/finalizar-pedidos`, at least 16 characters. Without it the route answers 401 and orders are not finished automatically.",
+              "Secret for `GET /cron/finalizar-pedidos`, at least 16 characters. Without it the route answers 401 and orders are not finished automatically. Old coupons are not deleted either.",
               "`<long-random-secret>`"
             ],
             [
@@ -2040,7 +2173,11 @@
             ],
             [
               "`pedido-recebido.test.ts`",
-              "Automatic `PEDIDO_RECEBIDO` status."
+              "Automatic changes after `PEDIDO_RECEBIDO` and `PAGAMENTO_APROVADO`."
+            ],
+            [
+              "`cupom.test.ts`",
+              "Coupon validation and use, discount cap, exclusive use, cleanup after 30 days and panel management."
             ],
             [
               "`helpers.ts`",
@@ -2331,7 +2468,7 @@
             "**Approximate rate limit:** the limit (`/pedido`: 10/min, `/auth/login`: 5/min) lives in each instance’s memory; on serverless it is approximate.",
             "**Single-origin CORS:** Vercel preview URLs (another domain) do not work with the production API.",
             "**`trustProxy`:** on, so rate limiting uses the real IP from `x-forwarded-for` behind Vercel.",
-            "**Daily cron:** `api/vercel.json` schedules `GET /cron/finalizar-pedidos` at `0 2 * * *` (UTC, 11 pm in Brasília). It only runs on the production deploy; on the Hobby plan it may run at any moment within the hour. Locally, call the route by hand."
+            "**Daily cron:** `api/vercel.json` schedules `GET /cron/finalizar-pedidos` at `0 1 * * *` (UTC, 10 pm in Brasília), which also deletes old coupons. It only runs on the production deploy; on the Hobby plan it may run at any moment within the hour. Locally, call the route by hand."
           ]
         },
         {
@@ -2385,7 +2522,7 @@
             ],
             [
               "Rate limit",
-              "`POST /pedido`: 10/min; `POST /auth/login`: 5/min (per IP, in memory)."
+              "`POST /pedido`: 10/min; `POST /cupom/validar`: 20/min; `POST /auth/login`: 5/min (per IP, in memory)."
             ],
             [
               "Cron",
@@ -2523,13 +2660,13 @@
               "Click anywhere on the page and check the sound button."
             ],
             [
-              "Orders are not finished at 11 pm",
+              "Orders are not finished at 10 pm (or old coupons do not disappear)",
               "`CRON_SECRET` missing on Vercel, or the environment is not the production deploy.",
               "Set the variable, redeploy and check the cron log."
             ],
             [
               "Error when querying orders after updating the code",
-              "New migrations (vacations, delivery pause, `recebidoEm`) not applied.",
+              "New migrations (order status, coupons) not applied.",
               "Run `npm run db:deploy` on the right database and `npm run db:generate`."
             ]
           ]
@@ -2674,7 +2811,7 @@
           "type": "list",
           "items": [
             "**Context:** the API is serverless, with no background process, and the Hobby plan cron is daily.",
-            "**Decision:** every query or status change first updates scheduled orders older than 1 minute; `recebidoEm` makes it happen once.",
+            "**Decision:** every query or status change first updates orders that spent over 1 minute in `PEDIDO_RECEBIDO` or `PAGAMENTO_APROVADO`.",
             "**Consequence:** no extra infrastructure, but reads also write and the status only changes when someone queries."
           ]
         },
@@ -2687,8 +2824,21 @@
           "type": "list",
           "items": [
             "**Context:** orders already out stayed open until a manual click.",
-            "**Decision:** a cron at 11 pm, with the shop already closed, finishes them through a route protected by `CRON_SECRET`.",
+            "**Decision:** a cron at 10 pm, with the shop already closed, finishes them through a route protected by `CRON_SECRET`.",
             "**Consequence:** depends on one more variable and only runs in production."
+          ]
+        },
+        {
+          "type": "heading",
+          "id": "adr-limpeza-cupons",
+          "text": "ADR 12 — Coupon cleanup in the same cron"
+        },
+        {
+          "type": "list",
+          "items": [
+            "**Context:** coupons that are no longer valid piled up, and the project uses Vercel's Hobby plan.",
+            "**Decision:** the daily run that finishes orders also deletes coupons invalid for 30 days; the order keeps the code and discount.",
+            "**Consequence:** no extra cron; deletion is permanent and only happens in production."
           ]
         }
       ]
@@ -2784,11 +2934,19 @@
             ],
             [
               "Order received",
-              "Automatic status of scheduled orders paid in cash or by card."
+              "Initial status of every order."
             ],
             [
               "Automatic finishing",
-              "11 pm routine that finishes orders on the way or ready for pickup."
+              "10 pm routine that finishes orders on the way or ready for pickup."
+            ],
+            [
+              "Coupon",
+              "Code that gives a discount on snacks and drinks."
+            ],
+            [
+              "Exclusive use",
+              "Gift coupon: one use, turned off right after."
             ]
           ]
         }

@@ -4,8 +4,8 @@
     "version": "1.0.0",
     "language": "pt-br",
     "languageName": "Português",
-    "generatedAt": "2026-12-02",
-    "sourceCommit": "6d735c1",
+    "generatedAt": "2026-12-04",
+    "sourceCommit": "33fb3dd",
     "repository": "https://github.com/evelyndsl/sabordemae"
   },
   "ui": {
@@ -35,7 +35,7 @@
         },
         {
           "type": "paragraph",
-          "text": "**Sabor de Mãe** é uma aplicação de delivery para uma única loja (sem multi-tenant) que vende mini salgados. O cliente monta o pedido escolhendo a **quantidade** (de 10 em 10) e, se quiser, os **sabores**; escolhe as **bebidas** (ou marca que não quer); escolhe **entrega** ou **retirada**; e paga em dinheiro, cartão (presencialmente) ou **Pix** (copia a chave e envia o comprovante por WhatsApp). O lojista recebe os pedidos em um painel, muda o status de cada um e configura preços, horários, Pix e a aparência da marca."
+          "text": "**Sabor de Mãe** é uma aplicação de delivery para uma única loja (sem multi-tenant) que vende mini salgados. O cliente monta o pedido escolhendo a **quantidade** (de 10 em 10) e, se quiser, os **sabores**; escolhe as **bebidas** (ou marca que não quer); escolhe **entrega** ou **retirada**; pode aplicar um **cupom de desconto**; e paga em dinheiro, cartão (presencialmente) ou **Pix** (copia a chave e envia o comprovante por WhatsApp). O lojista recebe os pedidos em um painel, muda o status de cada um e configura preços, horários, Pix e a aparência da marca."
         },
         {
           "type": "heading",
@@ -88,8 +88,12 @@
               "text": "Bebidas opcionais no pedido, com foto e quantidade por bebida; o lojista liga e desliga a venda."
             },
             {
+              "title": "Cupons de desconto",
+              "text": "Uso único, por período ou exclusivo; percentual (com teto em reais) ou valor fixo."
+            },
+            {
               "title": "Painel do lojista",
-              "text": "Pedidos, status, sabores, bebidas, preços, Pix, funcionamento e marca (logo e cores)."
+              "text": "Pedidos, status, sabores, bebidas, preços, cupons, Pix, funcionamento e marca (logo e cores)."
             },
             {
               "title": "Aviso de novo pedido",
@@ -97,7 +101,7 @@
             },
             {
               "title": "Status automáticos",
-              "text": "Pedidos agendados (dinheiro ou cartão) viram “Pedido recebido”; os que já saíram são finalizados todo dia às 23h."
+              "text": "Todo pedido começa em “Pedido recebido” e avança sozinho após 1 minuto; os que já saíram são finalizados todo dia às 22h."
             },
             {
               "title": "Privacidade (LGPD)",
@@ -118,7 +122,7 @@
           "type": "callout",
           "variant": "info",
           "title": "Sobre esta documentação",
-          "text": "Atualizada até o commit `6d735c1` da branch `update/novo-status-do-pedido` (LGPD, férias, pausa de entrega por horário, finalização automática e o status “Pedido recebido”). Esta documentação também é publicada em <https://sabordemae-doc.vercel.app/>."
+          "text": "Atualizada até o commit `33fb3dd` da branch `feat/cupom-de-desconto` (cupons de desconto com limpeza automática, novo fluxo de status e finalização às 22h). Esta documentação também é publicada em <https://sabordemae-doc.vercel.app/>."
         },
         {
           "type": "callout",
@@ -345,7 +349,7 @@
           "type": "list",
           "items": [
             "**Vercel:** dois projetos (API e web). A API roda como função serverless.",
-            "**Vercel Cron:** uma vez por dia chama a API para finalizar os pedidos que já saíram.",
+            "**Vercel Cron:** uma vez por dia chama a API para finalizar os pedidos que já saíram e apagar cupons vencidos há 30 dias.",
             "**Neon:** PostgreSQL. String direta para migrations, string `-pooler` para a API serverless.",
             "**GitHub Actions:** testes da API e do web a cada push/PR.",
             "**ntfy** (opcional): push de novo pedido no celular do lojista."
@@ -366,7 +370,7 @@
         },
         {
           "type": "mermaid",
-          "code": "flowchart LR\n  C[\"Cliente (navegador)\"] -->|HTTPS| W[\"Web: React + Vite (Vercel)\"]\n  L[\"Lojista (navegador)\"] -->|HTTPS| W\n  W -->|\"JSON + JWT do admin\"| A[\"API: Fastify (Vercel serverless)\"]\n  VC[\"Vercel Cron\"] -->|\"23h, com CRON_SECRET\"| A\n  A -->|Prisma| D[(\"PostgreSQL - Neon\")]\n  A -.->|\"aviso opcional\"| N[\"ntfy.sh\"]\n  C -.->|\"comprovante Pix\"| WA[\"WhatsApp da loja\"]",
+          "code": "flowchart LR\n  C[\"Cliente (navegador)\"] -->|HTTPS| W[\"Web: React + Vite (Vercel)\"]\n  L[\"Lojista (navegador)\"] -->|HTTPS| W\n  W -->|\"JSON + JWT do admin\"| A[\"API: Fastify (Vercel serverless)\"]\n  VC[\"Vercel Cron\"] -->|\"22h, com CRON_SECRET\"| A\n  A -->|Prisma| D[(\"PostgreSQL - Neon\")]\n  A -.->|\"aviso opcional\"| N[\"ntfy.sh\"]\n  C -.->|\"comprovante Pix\"| WA[\"WhatsApp da loja\"]",
           "caption": "Componentes e integrações. As setas tracejadas são opcionais ou manuais."
         },
         {
@@ -405,7 +409,7 @@
             [
               "Serviços",
               "`src/services/`",
-              "Regras de negócio: preço, pedidos, bebidas, funcionamento, prazo do Pix, catálogo, marca, auth, notificação."
+              "Regras de negócio: preço, pedidos, bebidas, cupons, funcionamento, prazo do Pix, catálogo, marca, auth, notificação."
             ],
             [
               "Plugins",
@@ -466,7 +470,7 @@
         },
         {
           "type": "mermaid",
-          "code": "sequenceDiagram\n  actor Cli as Cliente\n  participant Web as Web\n  participant API as API\n  participant DB as PostgreSQL\n  participant Ntfy as ntfy\n  Cli->>Web: abre /pedido\n  Web->>API: GET sabores, bebidas, valores, taxa-entrega, pix, funcionamento\n  API-->>Web: catálogo e regras\n  Cli->>Web: monta e envia o pedido\n  Web->>API: POST /pedido\n  API->>API: valida body, funcionamento, sabores, bebidas e troco\n  API->>API: calcula preço e prazo do Pix\n  API->>DB: grava pedido, itens e bebidas\n  API->>Ntfy: aviso (opcional, com tempo limite)\n  API-->>Web: 201 com código e total\n  Web-->>Cli: redireciona para /pedido/CODIGO",
+          "code": "sequenceDiagram\n  actor Cli as Cliente\n  participant Web as Web\n  participant API as API\n  participant DB as PostgreSQL\n  participant Ntfy as ntfy\n  Cli->>Web: abre /pedido\n  Web->>API: GET sabores, bebidas, valores, taxa-entrega, pix, funcionamento\n  API-->>Web: catálogo e regras\n  Cli->>Web: monta e envia o pedido\n  Web->>API: POST /pedido\n  API->>API: valida body, funcionamento, sabores, bebidas, cupom e troco\n  API->>API: calcula preço e prazo do Pix\n  API->>DB: grava pedido, itens e bebidas\n  API->>Ntfy: aviso (opcional, com tempo limite)\n  API-->>Web: 201 com código e total\n  Web-->>Cli: redireciona para /pedido/CODIGO",
           "caption": "O preço mostrado no front é só uma prévia; o valor oficial vem da API."
         },
         {
@@ -476,15 +480,15 @@
         },
         {
           "type": "paragraph",
-          "text": "O caminho depende da forma de pagamento (Pix tem duas etapas a mais) e do tipo (entrega passa por “em rota”, retirada por “pronto para retirada”). O admin pode **voltar uma etapa** para corrigir um clique errado, mas não usar uma etapa que não existe para aquele pedido. Pedidos **agendados** pagos com dinheiro ou cartão têm ainda a etapa `PEDIDO_RECEBIDO`."
+          "text": "Todo pedido começa em `PEDIDO_RECEBIDO`. O caminho depende da forma de pagamento (Pix tem duas etapas a mais) e do tipo (entrega passa por “em rota”, retirada por “pronto para retirada”). O admin pode **voltar uma etapa** para corrigir um clique errado, mas não usar uma etapa que não existe para aquele pedido."
         },
         {
           "type": "mermaid",
-          "code": "flowchart LR\n  subgraph SP[\"Pix\"]\n    AP[\"AGUARDANDO_PAGAMENTO\"] --> PA[\"PAGAMENTO_APROVADO\"] --> EP1[\"EM_PRODUCAO\"]\n  end\n  subgraph SO[\"Dinheiro ou cartão\"]\n    AG[\"AGUARDANDO\"] -->|\"agendado, após 1 min\"| RB[\"PEDIDO_RECEBIDO\"] --> EP2[\"EM_PRODUCAO\"]\n    AG -->|\"sem horário\"| EP2\n  end\n  EP1 --> S{\"Tipo\"}\n  EP2 --> S\n  S -->|ENTREGA| ER[\"EM_ROTA_ENTREGA\"] --> F[\"FINALIZADO\"]\n  S -->|RETIRADA| PR[\"PRONTO_RETIRADA\"] --> F"
+          "code": "flowchart LR\n  PR0[\"PEDIDO_RECEBIDO\"] -->|\"Pix, após 1 min\"| AP[\"AGUARDANDO_PAGAMENTO\"]\n  PR0 -->|\"dinheiro ou cartão, após 1 min\"| AG[\"AGUARDANDO\"]\n  AP -->|\"admin aprova\"| PA[\"PAGAMENTO_APROVADO\"]\n  PA -->|\"após 1 min\"| AG\n  AG --> EP[\"EM_PRODUCAO\"]\n  EP --> S{\"Tipo\"}\n  S -->|ENTREGA| ER[\"EM_ROTA_ENTREGA\"] --> F[\"FINALIZADO\"]\n  S -->|RETIRADA| PR[\"PRONTO_RETIRADA\"] --> F"
         },
         {
           "type": "paragraph",
-          "text": "Duas mudanças acontecem sem clique: `AGUARDANDO` → `PEDIDO_RECEBIDO` (pedidos agendados) e, às 23h, `EM_ROTA_ENTREGA` ou `PRONTO_RETIRADA` → `FINALIZADO`. Detalhes em [Regras de negócio](#/regras-de-negocio)."
+          "text": "Mudanças sem clique: `PEDIDO_RECEBIDO` → `AGUARDANDO_PAGAMENTO` (Pix) ou `AGUARDANDO`, `PAGAMENTO_APROVADO` → `AGUARDANDO` e, às 22h, `EM_ROTA_ENTREGA` ou `PRONTO_RETIRADA` → `FINALIZADO`. Detalhes em [Regras de negócio](#/regras-de-negocio)."
         },
         {
           "type": "heading",
@@ -513,7 +517,7 @@
       "id": "banco-de-dados",
       "group": "Arquitetura",
       "title": "Banco de dados",
-      "summary": "PostgreSQL gerenciado pelo Prisma: 8 tabelas e 15 migrations.",
+      "summary": "PostgreSQL gerenciado pelo Prisma: 9 tabelas e 23 migrations.",
       "blocks": [
         {
           "type": "heading",
@@ -522,7 +526,7 @@
         },
         {
           "type": "mermaid",
-          "code": "erDiagram\n  PEDIDO ||--|{ ITEM_PEDIDO : itens\n  SABOR |o--o{ ITEM_PEDIDO : sabor\n  PEDIDO ||--o{ ITEM_BEBIDA : bebidas\n  PEDIDO {\n    uuid id PK\n    string codigo UK\n    string nomeCliente\n    string telefone\n    enum tipoEntrega\n    enum formaPagamento\n    enum status\n    int quantidadeTotal\n    decimal total\n    datetime horarioAgendado\n    datetime recebidoEm\n    datetime criadoEm\n  }\n  ITEM_PEDIDO {\n    int id PK\n    uuid pedidoId FK\n    int saborId FK\n    int quantidade\n  }\n  SABOR {\n    int id PK\n    string nome UK\n    boolean ativo\n  }\n  FAIXA_PRECO {\n    int id PK\n    int quantidade UK\n    decimal valor\n  }\n  CONFIGURACAO {\n    int id PK\n    int tempoPreparoMinimoMin\n    decimal taxaEntregaAte49\n    string chavePix\n    string horarioAbertura\n    string feriasInicio\n    string feriasFim\n    string nomeMarca\n    json cores\n  }\n  BEBIDA {\n    int id PK\n    string nome\n    decimal preco\n    boolean ativo\n    bytes fotoDados\n  }\n  ITEM_BEBIDA {\n    int id PK\n    uuid pedidoId FK\n    string nome\n    decimal valorUnitario\n    int quantidade\n  }\n  ADMIN_USER {\n    int id PK\n    string usuario UK\n    string senhaHash\n  }"
+          "code": "erDiagram\n  PEDIDO ||--|{ ITEM_PEDIDO : itens\n  SABOR |o--o{ ITEM_PEDIDO : sabor\n  PEDIDO ||--o{ ITEM_BEBIDA : bebidas\n  CUPOM |o--o{ PEDIDO : pedidos\n  PEDIDO {\n    uuid id PK\n    string codigo UK\n    string nomeCliente\n    string telefone\n    enum tipoEntrega\n    enum formaPagamento\n    enum status\n    int quantidadeTotal\n    decimal total\n    datetime horarioAgendado\n    datetime recebidoEm\n    datetime pagamentoAprovadoEm\n    int cupomId FK\n    string cupomCodigo\n    string cupomUso UK\n    decimal desconto\n    datetime criadoEm\n  }\n  ITEM_PEDIDO {\n    int id PK\n    uuid pedidoId FK\n    int saborId FK\n    int quantidade\n  }\n  SABOR {\n    int id PK\n    string nome UK\n    boolean ativo\n  }\n  FAIXA_PRECO {\n    int id PK\n    int quantidade UK\n    decimal valor\n  }\n  CONFIGURACAO {\n    int id PK\n    int tempoPreparoMinimoMin\n    decimal taxaEntregaAte49\n    string chavePix\n    string horarioAbertura\n    string feriasInicio\n    string feriasFim\n    string nomeMarca\n    json cores\n  }\n  BEBIDA {\n    int id PK\n    string nome\n    decimal preco\n    boolean ativo\n    bytes fotoDados\n  }\n  ITEM_BEBIDA {\n    int id PK\n    uuid pedidoId FK\n    string nome\n    decimal valorUnitario\n    int quantidade\n  }\n  ADMIN_USER {\n    int id PK\n    string usuario UK\n    string senhaHash\n  }\n  CUPOM {\n    int id PK\n    string codigo UK\n    enum tipo\n    enum tipoDesconto\n    decimal valor\n    decimal descontoMaximo\n    string inicio\n    string fim\n    boolean ativo\n    datetime desativadoEm\n  }"
         },
         {
           "type": "paragraph",
@@ -589,17 +593,32 @@
             [
               "`status`",
               "enum StatusPedido",
-              "Inicia em `AGUARDANDO_PAGAMENTO` (Pix) ou `AGUARDANDO`."
+              "Inicia em `PEDIDO_RECEBIDO`."
             ],
             [
               "`recebidoEm`",
               "timestamp",
-              "Quando o pedido passou sozinho para `PEDIDO_RECEBIDO`. Preenchido = não passa de novo."
+              "Quando o pedido saiu sozinho de `PEDIDO_RECEBIDO` (ou o admin voltou para ele). Preenchido = não passa sozinho."
+            ],
+            [
+              "`pagamentoAprovadoEm`",
+              "timestamp",
+              "Só Pix: quando entrou em `PAGAMENTO_APROVADO`; 1 minuto depois vai para `AGUARDANDO`."
             ],
             [
               "`quantidadeTotal`, `subtotal`, `taxaEntrega`, `total`",
               "int, decimal(10,2)",
-              "Calculados no servidor. O `total` já inclui as bebidas."
+              "Calculados no servidor. O `total` já inclui as bebidas e já abate o desconto."
+            ],
+            [
+              "`cupomId`, `cupomCodigo`, `desconto`",
+              "int, varchar(30), decimal(10,2)",
+              "Cupom usado. Código e desconto ficam no pedido mesmo que o cupom seja apagado (`cupomId` vira nulo)."
+            ],
+            [
+              "`cupomUso`",
+              "varchar(40), unique",
+              "Impede o reuso: id do cupom (uso único ou exclusivo) ou `id:telefone` (por período)."
             ],
             [
               "`tempoPreparoMin`, `previsaoEm`",
@@ -674,6 +693,51 @@
         },
         {
           "type": "heading",
+          "id": "cupom",
+          "text": "Cupom"
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Campo",
+            "Tipo",
+            "Observação"
+          ],
+          "rows": [
+            [
+              "`codigo`",
+              "varchar(30), unique",
+              "Gravado em maiúsculas."
+            ],
+            [
+              "`tipo`",
+              "enum TipoCupom",
+              "Uso único, por período ou uso exclusivo."
+            ],
+            [
+              "`tipoDesconto`, `valor`",
+              "enum, decimal(10,2)",
+              "Percentual ou valor em reais."
+            ],
+            [
+              "`descontoMaximo`",
+              "decimal(10,2)",
+              "Teto em reais do desconto percentual; nulo = sem teto."
+            ],
+            [
+              "`inicio`, `fim`",
+              "varchar(10)",
+              "Só por período: `AAAA-MM-DD`, Brasília, inclusive."
+            ],
+            [
+              "`ativo`, `desativadoEm`",
+              "boolean, timestamp",
+              "Chave do cupom e quando foi desativado (base da limpeza)."
+            ]
+          ]
+        },
+        {
+          "type": "heading",
           "id": "config",
           "text": "Configuracao (linha única)"
         },
@@ -740,7 +804,15 @@
             ],
             [
               "`StatusPedido`",
-              "`AGUARDANDO_PAGAMENTO`, `PAGAMENTO_APROVADO`, `AGUARDANDO`, `PEDIDO_RECEBIDO`, `EM_PRODUCAO`, `EM_ROTA_ENTREGA`, `PRONTO_RETIRADA`, `FINALIZADO`"
+              "`PEDIDO_RECEBIDO`, `AGUARDANDO_PAGAMENTO`, `PAGAMENTO_APROVADO`, `AGUARDANDO`, `EM_PRODUCAO`, `EM_ROTA_ENTREGA`, `PRONTO_RETIRADA`, `FINALIZADO`"
+            ],
+            [
+              "`TipoCupom`",
+              "`UNICO`, `PERIODO`, `EXCLUSIVO`"
+            ],
+            [
+              "`TipoDesconto`",
+              "`PERCENTUAL`, `VALOR`"
             ]
           ]
         },
@@ -751,7 +823,7 @@
         },
         {
           "type": "paragraph",
-          "text": "Ficam em `api/prisma/migrations/` (de `20261027182308_init` a `20261202180000_status_pedido_recebido`). Em produção use `npm run db:deploy`; `npm run db:migrate` cria uma **nova** migration e só serve em desenvolvimento."
+          "text": "Ficam em `api/prisma/migrations/` (de `20261027182308_init` a `20261204150000_desconto_maximo_do_cupom`). Em produção use `npm run db:deploy`; `npm run db:migrate` cria uma **nova** migration e só serve em desenvolvimento."
         },
         {
           "type": "callout",
@@ -908,6 +980,12 @@
             ],
             [
               "POST",
+              "`/cupom/validar`",
+              "público (20/min)",
+              "Confere um cupom sem consumir o uso."
+            ],
+            [
+              "POST",
               "`/pedido`",
               "público (10/min)",
               "Cria um pedido."
@@ -928,7 +1006,7 @@
               "GET",
               "`/cron/finalizar-pedidos`",
               "`CRON_SECRET`",
-              "Finaliza os pedidos que já saíram; chamada pelo Vercel Cron."
+              "Finaliza os pedidos que já saíram e apaga cupons antigos; chamada pelo Vercel Cron."
             ],
             [
               "GET",
@@ -1055,6 +1133,24 @@
               "`/bebidas/:id/foto`",
               "admin",
               "Envia ou remove a foto."
+            ],
+            [
+              "GET",
+              "`/admin/cupons`",
+              "admin",
+              "Todos os cupons e quantos pedidos usaram cada um."
+            ],
+            [
+              "POST",
+              "`/cupons`",
+              "admin",
+              "Cria cupom."
+            ],
+            [
+              "PATCH / DELETE",
+              "`/cupons/:id`",
+              "admin",
+              "Ativa, desativa, muda datas ou exclui."
             ]
           ]
         },
@@ -1132,6 +1228,11 @@
               "`[{ bebidaId, quantidade }]`, de 1 a 50 por bebida, até 30 itens, sem repetir. `[]` = não quer bebida. **Obrigatório** enquanto houver bebidas à venda; sem bebidas à venda pode ser omitido."
             ],
             [
+              "`cupom`",
+              "string",
+              "Opcional, até 30 caracteres, sem diferenciar maiúsculas. Cupom inválido ou já usado = 400."
+            ],
+            [
               "`formaPagamento`",
               "`DINHEIRO` | `CARTAO` | `PIX`",
               "Obrigatório / Required"
@@ -1153,7 +1254,7 @@
           "type": "code",
           "language": "json",
           "title": "201 Created",
-          "code": "{\n  \"codigo\": \"K7M2QX9R\",\n  \"status\": \"AGUARDANDO_PAGAMENTO\",\n  \"nomeCliente\": \"Maria Silva\",\n  \"tipoEntrega\": \"ENTREGA\",\n  \"endereco\": \"Rua das Flores\",\n  \"numero\": \"123\",\n  \"bairro\": \"Centro\",\n  \"pontoReferencia\": null,\n  \"observacao\": null,\n  \"enderecoRetirada\": null,\n  \"horarioAgendado\": null,\n  \"tempoPreparoMin\": null,\n  \"previsaoEm\": null,\n  \"formaPagamento\": \"PIX\",\n  \"troco\": null,\n  \"instrucaoPix\": { \"imediato\": true, \"horasAntecedencia\": null, \"pagarAte\": null },\n  \"quantidadeTotal\": 50,\n  \"subtotal\": \"39.00\",\n  \"taxaEntrega\": \"5.00\",\n  \"bebidas\": [{ \"nome\": \"Coca-Cola 2L\", \"quantidade\": 2, \"valorUnitario\": \"12.00\", \"valor\": \"24.00\" }],\n  \"totalBebidas\": \"24.00\",\n  \"total\": \"68.00\",\n  \"criadoEm\": \"2026-11-11T14:00:00.000Z\",\n  \"itens\": [{ \"sabor\": \"Coxinha de frango\", \"quantidade\": 20 }, { \"sabor\": \"Bolinha de queijo\", \"quantidade\": 30 }]\n}"
+          "code": "{\n  \"codigo\": \"K7M2QX9R\",\n  \"status\": \"PEDIDO_RECEBIDO\",\n  \"nomeCliente\": \"Maria Silva\",\n  \"tipoEntrega\": \"ENTREGA\",\n  \"endereco\": \"Rua das Flores\",\n  \"numero\": \"123\",\n  \"bairro\": \"Centro\",\n  \"pontoReferencia\": null,\n  \"observacao\": null,\n  \"enderecoRetirada\": null,\n  \"horarioAgendado\": null,\n  \"tempoPreparoMin\": null,\n  \"previsaoEm\": null,\n  \"formaPagamento\": \"PIX\",\n  \"troco\": null,\n  \"instrucaoPix\": { \"imediato\": true, \"horasAntecedencia\": null, \"pagarAte\": null },\n  \"quantidadeTotal\": 50,\n  \"subtotal\": \"39.00\",\n  \"taxaEntrega\": \"5.00\",\n  \"bebidas\": [{ \"nome\": \"Coca-Cola 2L\", \"quantidade\": 2, \"valorUnitario\": \"12.00\", \"valor\": \"24.00\" }],\n  \"totalBebidas\": \"24.00\",\n  \"cupom\": null,\n  \"desconto\": \"0.00\",\n  \"total\": \"68.00\",\n  \"criadoEm\": \"2026-11-11T14:00:00.000Z\",\n  \"itens\": [{ \"sabor\": \"Coxinha de frango\", \"quantidade\": 20 }, { \"sabor\": \"Bolinha de queijo\", \"quantidade\": 30 }]\n}"
         },
         {
           "type": "table",
@@ -1168,7 +1269,7 @@
             ],
             [
               "400",
-              "Dados inválidos; estabelecimento fechado, fora do horário ou sem entrega no dia; sabor ou bebida indisponível; bebida não escolhida (quando há bebidas à venda); troco menor que o total. Também: férias (hoje ou na data agendada), entrega dentro de uma pausa e número “S/N” sem ponto de referência."
+              "Dados inválidos; estabelecimento fechado, fora do horário ou sem entrega no dia; sabor ou bebida indisponível; bebida não escolhida (quando há bebidas à venda); troco menor que o total. Também: férias (hoje ou na data agendada), entrega dentro de uma pausa e número “S/N” sem ponto de referência. Também: cupom inexistente, desativado, fora da validade ou já utilizado."
             ],
             [
               "429",
@@ -1183,7 +1284,7 @@
         },
         {
           "type": "paragraph",
-          "text": "Devolve o pedido (mesmo formato do `201` acima, **sem** `telefone`). O código é normalizado para maiúsculas e deve ter 8 caracteres. Antes de responder, a API aplica a virada automática para `PEDIDO_RECEBIDO` (o mesmo vale para `GET /pedidos` e `PUT /pedido/:codigo/status`)."
+          "text": "Devolve o pedido (mesmo formato do `201` acima, **sem** `telefone`). O código é normalizado para maiúsculas e deve ter 8 caracteres. Antes de responder, a API aplica as mudanças automáticas de status (o mesmo vale para `GET /pedidos` e `PUT /pedido/:codigo/status`)."
         },
         {
           "type": "table",
@@ -1278,7 +1379,7 @@
           "type": "list",
           "items": [
             "Aceita só etapas que existem para aquele pedido (ver [Fluxos principais](#/fluxos)). `CANCELADO` não existe.",
-            "`PEDIDO_RECEBIDO` só existe para pedidos **agendados** pagos com dinheiro ou cartão; nos demais, `400`.",
+            "`AGUARDANDO_PAGAMENTO` e `PAGAMENTO_APROVADO` só existem em pedidos com Pix; nos demais, `400`.",
             "Voltar uma etapa é permitido; repetir o status atual também.",
             "`404` se o código não existir; `400` se a etapa não existe para o tipo/pagamento."
           ]
@@ -1376,7 +1477,7 @@
             ],
             [
               "`GET /cron/finalizar-pedidos`",
-              "Exige `Authorization: Bearer <CRON_SECRET>`. Responde `{ finalizados }`; sem o segredo correto (ou sem `CRON_SECRET` configurado), `401`."
+              "Exige `Authorization: Bearer <CRON_SECRET>`. Responde `{ finalizados, cuponsApagados }`; sem o segredo correto (ou sem `CRON_SECRET` configurado), `401`."
             ]
           ]
         },
@@ -1410,6 +1511,21 @@
             "`POST /bebidas` (admin) → `{ nome (2–80), preco }`, com `preco` em reais, maior que 0, até 1000 e 2 casas. Responde `201`.",
             "`PATCH /bebidas/:id` (admin) → qualquer um entre `nome`, `preco` e `ativo` (ao menos um). `DELETE /bebidas/:id` exclui de vez (`204`); pedidos antigos mantêm a cópia da bebida. `404` se o id não existir.",
             "`PUT /bebidas/:id/foto` (admin) → `{ tipo: \"image/png\"|\"image/jpeg\"|\"image/webp\", dados: <base64> }`, até 300 KB; a API confere a assinatura real do arquivo. `DELETE /bebidas/:id/foto` remove a foto."
+          ]
+        },
+        {
+          "type": "heading",
+          "id": "cupons-api",
+          "text": "Cupons"
+        },
+        {
+          "type": "list",
+          "items": [
+            "`POST /cupom/validar` (público, 20/min) → `{ codigo, telefone? }`; responde `{ codigo, tipoDesconto, valor, descontoMaximo }` ou `400`.",
+            "`GET /admin/cupons` (admin) → lista com `id`, `tipo`, `inicio`, `fim`, `ativo` e `usos`, além dos campos acima.",
+            "`POST /cupons` (admin) → `{ codigo, tipo, tipoDesconto, valor, descontoMaximo?, inicio?, fim? }`. `201`; código repetido = `409`.",
+            "`PATCH /cupons/:id` (admin) → `{ ativo?, inicio?, fim? }`. Código e desconto não são editáveis.",
+            "`DELETE /cupons/:id` (admin) → só cupom nunca usado (`204`); usado = `409`."
           ]
         }
       ]
@@ -1577,6 +1693,22 @@
         },
         {
           "type": "heading",
+          "id": "cupons-regra",
+          "text": "Cupons de desconto"
+        },
+        {
+          "type": "list",
+          "items": [
+            "**Base:** o desconto vale sobre salgados + bebidas; a entrega não tem desconto, e o desconto nunca passa da base.",
+            "**Tipos:** uso único (um pedido no total), por período (um uso por telefone, entre `inicio` e `fim`) e uso exclusivo, para presentear um cliente (um uso; é desativado junto com a criação do pedido).",
+            "**Teto:** no percentual, `descontoMaximo` é obrigatório em uso único e por período e opcional no exclusivo. Ex.: 10% com teto de R$ 20,00 dá R$ 6,90 sobre R$ 69,00 e R$ 20,00 sobre R$ 300,00.",
+            "**Reuso:** excluir o pedido libera o uso. Um exclusivo já usado não pode ser reativado; se o pedido for excluído, ele segue desativado, mas pode ser reativado no painel.",
+            "**Limpeza:** o cron diário apaga cupons que não valem há 30 dias (desativados, de uso único ou exclusivo já usados e por período expirados). Os pedidos mantêm código e desconto.",
+            "**Edição:** código e desconto não mudam depois de criados. Em cupons por período, `fim` pode mudar sempre e `inicio` só sem usos. Origem: `services/cupons.ts`."
+          ]
+        },
+        {
+          "type": "heading",
           "id": "endereco-regra",
           "text": "Entrega, retirada e endereço"
         },
@@ -1617,9 +1749,10 @@
         {
           "type": "list",
           "items": [
-            "**Pedido recebido:** pedido **agendado** pago com dinheiro ou cartão passa de `AGUARDANDO` para `PEDIDO_RECEBIDO` **1 minuto** depois de feito. Pedidos “assim que ficar pronto” e com Pix não têm esse status.",
-            "A mudança é gravada na primeira consulta depois do prazo, então na tela pode levar mais alguns segundos. Acontece uma única vez (`recebidoEm`): se o admin voltar para `AGUARDANDO`, fica assim.",
-            "**Finalização diária:** às 23h (Brasília), pedidos em `EM_ROTA_ENTREGA` ou `PRONTO_RETIRADA` passam para `FINALIZADO`. Os demais não mudam.",
+            "**Saída de “Pedido recebido”:** todo pedido começa em `PEDIDO_RECEBIDO` e, **1 minuto** depois, passa para `AGUARDANDO_PAGAMENTO` (Pix) ou `AGUARDANDO`.",
+            "**Pagamento aprovado:** vai para `AGUARDANDO` 1 minuto depois de entrar na etapa, inclusive se o admin voltar para ela. Pedidos sem a data gravada mudam na primeira consulta.",
+            "A mudança é gravada na primeira consulta depois do prazo, então na tela pode levar mais alguns segundos. Se o admin voltar para `PEDIDO_RECEBIDO`, o pedido fica nele.",
+            "**Finalização diária:** às 22h (Brasília), pedidos em `EM_ROTA_ENTREGA` ou `PRONTO_RETIRADA` passam para `FINALIZADO`. Os demais não mudam.",
             "Origem: `services/pedidos.ts`, `routes/cron.ts`, `api/vercel.json`."
           ]
         },
@@ -1666,7 +1799,7 @@
         },
         {
           "type": "paragraph",
-          "text": "`precisaTroco` e `trocoPara` só valem em dinheiro. Com troco, `trocoPara` é obrigatório e precisa ser **maior que o total** do pedido (já com as bebidas); caso contrário, 400."
+          "text": "`precisaTroco` e `trocoPara` só valem em dinheiro. Com troco, `trocoPara` é obrigatório e precisa ser **maior que o total** do pedido (já com as bebidas e o desconto); caso contrário, 400."
         },
         {
           "type": "heading",
@@ -1742,7 +1875,7 @@
             [
               "`CRON_SECRET`",
               "em produção",
-              "Segredo de `GET /cron/finalizar-pedidos`, mínimo de 16 caracteres. Sem ele a rota responde 401 e os pedidos não são finalizados automaticamente.",
+              "Segredo de `GET /cron/finalizar-pedidos`, mínimo de 16 caracteres. Sem ele a rota responde 401 e os pedidos não são finalizados automaticamente. Os cupons antigos também não são apagados.",
               "`<segredo-longo-e-aleatorio>`"
             ],
             [
@@ -2040,7 +2173,11 @@
             ],
             [
               "`pedido-recebido.test.ts`",
-              "Status automático `PEDIDO_RECEBIDO`."
+              "Mudanças automáticas depois de `PEDIDO_RECEBIDO` e de `PAGAMENTO_APROVADO`."
+            ],
+            [
+              "`cupom.test.ts`",
+              "Validação e uso dos cupons, teto do desconto, uso exclusivo, limpeza após 30 dias e cadastro no painel."
             ],
             [
               "`helpers.ts`",
@@ -2331,7 +2468,7 @@
             "**Rate limit aproximado:** o limite (`/pedido`: 10/min, `/auth/login`: 5/min) fica na memória de cada instância; em serverless ele é aproximado.",
             "**CORS de uma origem:** URLs de preview da Vercel (outro domínio) não funcionam com a API de produção.",
             "**`trustProxy`:** ligado, para o rate limit usar o IP real do `x-forwarded-for` atrás da Vercel.",
-            "**Cron diário:** `api/vercel.json` agenda `GET /cron/finalizar-pedidos` em `0 2 * * *` (UTC, 23h em Brasília). Só roda no deploy de produção; no plano Hobby pode executar em qualquer momento dentro da hora. Localmente, chame a rota manualmente."
+            "**Cron diário:** `api/vercel.json` agenda `GET /cron/finalizar-pedidos` em `0 1 * * *` (UTC, 22h em Brasília), que também apaga cupons antigos. Só roda no deploy de produção; no plano Hobby pode executar em qualquer momento dentro da hora. Localmente, chame a rota manualmente."
           ]
         },
         {
@@ -2385,7 +2522,7 @@
             ],
             [
               "Rate limit",
-              "`POST /pedido`: 10/min; `POST /auth/login`: 5/min (por IP, em memória)."
+              "`POST /pedido`: 10/min; `POST /cupom/validar`: 20/min; `POST /auth/login`: 5/min (por IP, em memória)."
             ],
             [
               "Cron",
@@ -2523,13 +2660,13 @@
               "Clique em qualquer lugar da página e confira o botão de som."
             ],
             [
-              "Pedidos não são finalizados às 23h",
+              "Pedidos não são finalizados às 22h (ou cupons antigos não somem)",
               "`CRON_SECRET` ausente na Vercel, ou o ambiente não é o deploy de produção.",
               "Defina a variável, publique de novo e confira o log do cron."
             ],
             [
               "Erro ao consultar pedidos depois de atualizar o código",
-              "Migrations novas (férias, pausa de entrega, `recebidoEm`) não aplicadas.",
+              "Migrations novas (status do pedido, cupons) não aplicadas.",
               "Rode `npm run db:deploy` no banco correto e `npm run db:generate`."
             ]
           ]
@@ -2674,7 +2811,7 @@
           "type": "list",
           "items": [
             "**Contexto:** a API é serverless, sem processo em segundo plano, e o cron do plano Hobby é diário.",
-            "**Decisão:** toda consulta ou troca de status atualiza antes os pedidos agendados que passaram de 1 minuto; `recebidoEm` garante que aconteça uma vez.",
+            "**Decisão:** toda consulta ou troca de status atualiza antes os pedidos que passaram de 1 minuto em `PEDIDO_RECEBIDO` ou `PAGAMENTO_APROVADO`.",
             "**Consequência:** sem infraestrutura extra, mas a leitura também escreve e o status só muda quando alguém consulta."
           ]
         },
@@ -2687,8 +2824,21 @@
           "type": "list",
           "items": [
             "**Contexto:** pedidos que já saíram ficavam abertos até um clique manual.",
-            "**Decisão:** um cron às 23h, com a loja já fechada, finaliza esses pedidos por uma rota protegida por `CRON_SECRET`.",
+            "**Decisão:** um cron às 22h, com a loja já fechada, finaliza esses pedidos por uma rota protegida por `CRON_SECRET`.",
             "**Consequência:** depende de uma variável a mais e só roda em produção."
+          ]
+        },
+        {
+          "type": "heading",
+          "id": "adr-limpeza-cupons",
+          "text": "ADR 12 — Limpeza de cupons no mesmo cron"
+        },
+        {
+          "type": "list",
+          "items": [
+            "**Contexto:** cupons que não valem mais se acumulavam, e o projeto usa o plano Hobby da Vercel.",
+            "**Decisão:** a execução diária que finaliza pedidos também apaga cupons sem validade há 30 dias; o pedido guarda código e desconto.",
+            "**Consequência:** nenhum cron a mais; a exclusão é definitiva e só acontece em produção."
           ]
         }
       ]
@@ -2784,11 +2934,19 @@
             ],
             [
               "Pedido recebido",
-              "Status automático de pedidos agendados pagos com dinheiro ou cartão."
+              "Status inicial de todo pedido."
             ],
             [
               "Finalização automática",
-              "Rotina das 23h que finaliza pedidos em rota ou prontos para retirada."
+              "Rotina das 22h que finaliza pedidos em rota ou prontos para retirada."
+            ],
+            [
+              "Cupom",
+              "Código que dá desconto sobre salgados e bebidas."
+            ],
+            [
+              "Uso exclusivo",
+              "Cupom de presente: um único uso, desativado em seguida."
             ]
           ]
         }
