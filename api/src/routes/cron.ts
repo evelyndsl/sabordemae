@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { env } from "../lib/env.js";
+import { apagarCuponsSemUso } from "../services/cupons.js";
 import { finalizarPedidosEmAberto } from "../services/pedidos.js";
 
 const confere = (recebido: string | undefined, esperado: string) => {
@@ -16,14 +17,15 @@ export const cronRoutes: FastifyPluginAsyncZod = async (app) => {
     "/cron/finalizar-pedidos",
     {
       schema: {
-        response: { 200: z.object({ finalizados: z.number() }), 401: z.object({ mensagem: z.string() }) },
+        response: { 200: z.object({ finalizados: z.number(), cuponsApagados: z.number() }), 401: z.object({ mensagem: z.string() }) },
       },
     },
     async (request, reply) => {
       if (!env.CRON_SECRET || !confere(request.headers.authorization, env.CRON_SECRET)) {
         return reply.status(401).send({ mensagem: "Não autorizado." });
       }
-      return { finalizados: await finalizarPedidosEmAberto() };
+      // A limpeza de cupons pega carona na mesma execução diária.
+      return { finalizados: await finalizarPedidosEmAberto(), cuponsApagados: await apagarCuponsSemUso() };
     },
   );
 };

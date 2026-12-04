@@ -1,8 +1,10 @@
 import { Clock, ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/format";
+import CampoCupom from "./cupom";
 import type { calcularPreco } from "@/lib/preco";
 import type {
+  Cupom,
   ModoSabores,
   TempoPreparo,
   TipoEntrega,
@@ -21,6 +23,11 @@ interface ResumoProps {
   faltaParaGratis: number;
   /** Bebidas escolhidas (null = nenhuma ou ainda não escolheu). */
   bebidas: { unidades: number; valor: number } | null;
+  cupom: Cupom | null;
+  setCupom: (cupom: Cupom | null) => void;
+  telefone: string;
+  /** Valor do cupom em reais (0 sem cupom ou sem quantidade escolhida). */
+  desconto: number;
   erroGeral: string;
   enviando: boolean;
 }
@@ -36,6 +43,10 @@ const Resumo = ({
   preco,
   faltaParaGratis,
   bebidas,
+  cupom,
+  setCupom,
+  telefone,
+  desconto,
   erroGeral,
   enviando,
 }: ResumoProps) => {
@@ -65,6 +76,12 @@ const Resumo = ({
             <dd>{formatPrice(bebidas.valor)}</dd>
           </div>
         )}
+        {cupom && desconto > 0 && (
+          <div className="summary__row summary__row--discount">
+            <dt>Desconto ({cupom.codigo})</dt>
+            <dd>- {formatPrice(desconto)}</dd>
+          </div>
+        )}
         <div className="summary__row">
           <dt>
             {tipo === "ENTREGA"
@@ -86,6 +103,7 @@ const Resumo = ({
           <dd>{preco ? formatPrice(preco.total) : "—"}</dd>
         </div>
       </dl>
+      <CampoCupom cupom={cupom} setCupom={setCupom} telefone={telefone} />
       {tipo === "ENTREGA" && qtdOk && faltaParaGratis > 0 && (
         <p className="summary__note">
           Faltam {faltaParaGratis} unidades para a entrega ser grátis.

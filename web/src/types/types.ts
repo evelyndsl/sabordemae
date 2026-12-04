@@ -142,6 +142,9 @@ export interface Pedido {
   subtotal: string
   taxaEntrega: string
   total: string
+  /** Cupom usado (null = nenhum) e o desconto já abatido do total ("0.00" sem cupom). */
+  cupom: string | null
+  desconto: string
   /** Bebidas pedidas (o valor já está no total); vazio = sem bebida. valor = valorUnitario x quantidade. */
   bebidas: { nome: string; quantidade: number; valorUnitario: string; valor: string }[]
   /** Soma das bebidas (já incluída no total). */
@@ -156,7 +159,46 @@ export interface PedidoAdmin extends Pedido {
   telefone: string
 }
 
+export type TipoDesconto = 'PERCENTUAL' | 'VALOR'
+
+export interface Cupom {
+  codigo: string
+  tipoDesconto: TipoDesconto
+  /** PERCENTUAL: "10.00" = 10%. VALOR: reais. */
+  valor: string
+}
+
+export type TipoCupom = 'UNICO' | 'PERIODO' | 'EXCLUSIVO'
+
+export interface CupomAdmin extends Cupom {
+  id: number
+  tipo: TipoCupom
+  /** Só por período (AAAA-MM-DD, inclusive). */
+  inicio: string | null
+  fim: string | null
+  ativo: boolean
+  usos: number
+}
+
+/** Datas só em cupons por período; o início só muda se o cupom nunca foi usado. */
+export interface AtualizarCupomBody {
+  ativo?: boolean
+  inicio?: string
+  fim?: string
+}
+
+export interface CriarCupomBody {
+  codigo: string
+  tipo: TipoCupom
+  tipoDesconto: TipoDesconto
+  valor: number
+  inicio?: string
+  fim?: string
+}
+
 export interface CriarPedidoBody {
+  /** Código do cupom de desconto. */
+  cupom?: string
   nomeCliente: string
   telefone: string
   quantidade: number

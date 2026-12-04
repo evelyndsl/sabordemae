@@ -30,7 +30,7 @@ import {
   formatPhone,
   normalizarTelefone,
 } from "@/lib/format";
-import { calcularPreco, quantidadeValida } from "@/lib/preco";
+import { calcularDesconto, calcularPreco, quantidadeValida } from "@/lib/preco";
 import { validarPedido, valorTroco } from "@/lib/validar-pedido";
 import Quantidade from "./components/quantidade";
 import Sabores from "./components/sabores";
@@ -43,6 +43,7 @@ import Resumo from "./components/resumo";
 import type {
   Catalogo,
   CriarPedidoBody,
+  Cupom,
   Funcionamento,
   FormaPagamento,
   TipoEntrega,
@@ -110,6 +111,7 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
     salvos?.pontoReferencia ?? "",
   );
   const [observacao, setObservacao] = useState("");
+  const [cupom, setCupom] = useState<Cupom | null>(null);
   const [quando, setQuando] = useState<Quando | null>(null);
   const [horario, setHorario] = useState("");
   const [nome, setNome] = useState(() =>
@@ -164,14 +166,19 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
         soma + Math.round(parseFloat(b.preco) * 100) * bebidasQtd[b.id],
       0,
     ) / 100;
+  // O cupom vale sobre salgados + bebidas; a entrega não tem desconto.
+  const desconto =
+    cupom && subtotal !== null
+      ? calcularDesconto(subtotal + valorBebida, cupom)
+      : 0;
   const preco = useMemo(() => {
     if (!qtdOk || !tipo) return null;
     const base = calcularPreco(qtd, tipo, valores, taxas);
     return {
       ...base,
-      total: Math.round((base.total + valorBebida) * 100) / 100,
+      total: Math.round((base.total + valorBebida - desconto) * 100) / 100,
     };
-  }, [qtd, qtdOk, tipo, valores, taxas, valorBebida]);
+  }, [qtd, qtdOk, tipo, valores, taxas, valorBebida, desconto]);
   const faltaParaGratis = taxas.entregaGratisAPartirDe - (qtdOk ? qtd : 0);
 
   const formasPagamento = (
@@ -284,6 +291,7 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
       horarioAgendado:
         quando === "agendar" ? new Date(horario).toISOString() : undefined,
       formaPagamento: pagamento,
+      cupom: cupom?.codigo,
       ...(pagamento === "DINHEIRO" && {
         precisaTroco,
         trocoPara: precisaTroco ? troco : undefined,
@@ -451,6 +459,10 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
             ? { unidades: unidadesBebida, valor: valorBebida }
             : null
         }
+        cupom={cupom}
+        setCupom={setCupom}
+        telefone={telefone}
+        desconto={desconto}
         erroGeral={erroGeral}
         enviando={enviando}
       />

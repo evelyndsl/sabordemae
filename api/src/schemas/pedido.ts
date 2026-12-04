@@ -1,15 +1,11 @@
 import { z } from "zod";
 import { FormaPagamento, StatusPedido, TipoEntrega } from "../generated/prisma/enums.js";
+import { codigoCupomSchema } from "./cupons.js";
+import { normalizarTelefone, telefoneSchema } from "./telefone.js";
 import type { PedidoComItens } from "../services/pedidos.js";
 import { PASSO_QUANTIDADE, paraCentavos, QUANTIDADE_MAXIMA, QUANTIDADE_MINIMA } from "../services/preco.js";
 
-const CELULAR = /^[1-9][1-9]9\d{8}$/;
-
-/** Só dígitos; remove o DDI 55 quando o número veio completo (55 + DDD + 9 dígitos). */
-export function normalizarTelefone(valor: string) {
-  const digitos = valor.replace(/\D/g, "");
-  return digitos.length === 13 && digitos.startsWith("55") ? digitos.slice(2) : digitos;
-}
+export { normalizarTelefone };
 
 export const SABOR_MISTO = "Misto";
 
@@ -38,11 +34,7 @@ function textoOpcional(max: number) {
 export const criarPedidoSchema = z
   .object({
     nomeCliente: z.string().trim().min(2, "Informe seu nome.").max(120),
-    // Celular brasileiro: DDD + 9 + 8 dígitos. O DDI (55) colado junto é removido.
-    telefone: z
-      .string()
-      .transform(normalizarTelefone)
-      .pipe(z.string().regex(CELULAR, "Informe um celular com DDD + 9 (ex.: (44) 91234-5678). Não inclua o +55 do Brasil.")),
+    telefone: telefoneSchema,
     quantidade: z
       .number()
       .int()
@@ -79,6 +71,8 @@ export const criarPedidoSchema = z
     // Obrigatório enquanto houver bebidas à venda (a API confere); sem bebidas à venda, pode ser omitido.
     bebidas: z.array(itemBebidaSchema).max(30).optional(),
     formaPagamento: z.enum(FormaPagamento),
+    // Código do cupom de desconto (opcional).
+    cupom: codigoCupomSchema.optional(),
     // Só vale com pagamento em dinheiro. trocoPara = valor da nota (em reais), ex.: 100.
     precisaTroco: z.boolean().default(false),
     trocoPara: z.number().positive("Informe um valor de troco válido.").max(100000).optional(),
@@ -185,6 +179,9 @@ export const pedidoRespostaSchema = z.object({
   subtotal: z.string(),
   taxaEntrega: z.string(),
   total: z.string(),
+  // Cupom usado (null = nenhum) e o desconto já abatido do total ("0.00" sem cupom).
+  cupom: z.string().nullable(),
+  desconto: z.string(),
   // Bebidas pedidas (o valor já está no total). Vazio = sem bebida.
   // valorUnitario * quantidade = valor.
   bebidas: z.array(
@@ -234,6 +231,8 @@ export function paraResposta(p: PedidoComItens): z.infer<typeof pedidoRespostaSc
     subtotal: p.subtotal.toFixed(2),
     taxaEntrega: p.taxaEntrega.toFixed(2),
     total: p.total.toFixed(2),
+    cupom: p.cupomCodigo,
+    desconto: p.desconto.toFixed(2),
     bebidas: p.bebidas.map((b) => ({
       nome: b.nome,
       quantidade: b.quantidade,

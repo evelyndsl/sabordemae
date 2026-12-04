@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { capitalizarPalavras, notaDivisao, formatPhone, telefoneColado, intervaloDoPeriodo, formatQtdItem, hasMaxTwoDecimals, nextStatus, parseMoney, statusFlow, temItemADividir, textoEndereco, normalizarTelefone, telefoneValido } from '@/lib/format'
+import { situacaoCupom, capitalizarPalavras, notaDivisao, formatPhone, telefoneColado, intervaloDoPeriodo, formatQtdItem, hasMaxTwoDecimals, nextStatus, parseMoney, statusFlow, temItemADividir, textoEndereco, normalizarTelefone, telefoneValido } from '@/lib/format'
 import { whatsappLink } from '@/lib/whatsapp'
 
 describe('statusFlow e nextStatus', () => {
@@ -162,5 +162,18 @@ describe('notaDivisao (painel)', () => {
 
   it('não aparece quando o cliente definiu as quantidades ou pediu misto', () => {
     expect(notaDivisao(50, [{ quantidade: 50 }])).toBeNull()
+  })
+})
+
+describe('situacaoCupom (painel)', () => {
+  const cupom = { id: 1, codigo: 'A', tipo: 'PERIODO', tipoDesconto: 'VALOR', valor: '5.00', inicio: '2026-12-01', fim: '2026-12-10', ativo: true, usos: 3 } as const
+
+  it('considera as datas, a chave e o uso único', () => {
+    expect(situacaoCupom(cupom, '2026-12-01')).toBe('Ativo')
+    expect(situacaoCupom(cupom, '2026-11-30')).toBe('Agendado')
+    expect(situacaoCupom(cupom, '2026-12-11')).toBe('Expirado')
+    expect(situacaoCupom({ ...cupom, ativo: false }, '2026-12-05')).toBe('Desativado')
+    expect(situacaoCupom({ ...cupom, tipo: 'UNICO', inicio: null, fim: null, usos: 1 }, '2026-12-05')).toBe('Usado')
+    expect(situacaoCupom({ ...cupom, tipo: 'EXCLUSIVO', inicio: null, fim: null, usos: 1 }, '2026-12-05')).toBe('Usado')
   })
 })

@@ -30,6 +30,7 @@ export function PedidoItens({ pedido: p, notaDividir }: { pedido: Pedido; notaDi
       <dl className="summary__rows mt-3 mb-0 border-b-0 pb-0">
         <div className="summary__row"><dt>Subtotal ({p.quantidadeTotal} un.)</dt><dd>{formatPrice(p.subtotal)}</dd></div>
         {p.bebidas.length > 0 && <div className="summary__row"><dt>Bebidas</dt><dd>{formatPrice(p.totalBebidas)}</dd></div>}
+        {p.cupom && <div className="summary__row summary__row--discount"><dt>Desconto ({p.cupom})</dt><dd>- {formatPrice(p.desconto)}</dd></div>}
         <div className="summary__row"><dt>Entrega</dt><dd>{parseFloat(p.taxaEntrega) === 0 ? 'Grátis' : formatPrice(p.taxaEntrega)}</dd></div>
         <div className="summary__row summary__row--total"><dt className="inline-flex items-center gap-1.5"><Banknote className="size-4" /> Total</dt><dd>{formatPrice(p.total)}</dd></div>
       </dl>
