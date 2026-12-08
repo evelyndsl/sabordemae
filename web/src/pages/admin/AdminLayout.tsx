@@ -20,6 +20,7 @@ import {
 import { Brand } from '@/components/brand'
 import { NewOrderAlerts } from '@/components/new-order-alerts'
 import { ThemeToggle } from '@/components/theme-toggle'
+import { desativarAvisos } from '@/lib/avisos-push'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/context/auth'
 
@@ -76,7 +77,10 @@ export default function AdminLayout() {
 
   if (!isAdmin) return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />
 
-  function sair() {
+  async function sair() {
+    // Quem sai não deve continuar recebendo avisos de pedido neste aparelho (ex.: computador compartilhado).
+    // Precisa do login ainda válido; espera no máximo 3 s para não travar a saída.
+    await Promise.race([desativarAvisos().catch(() => {}), new Promise((ok) => setTimeout(ok, 3000))])
     logout()
     navigate('/admin/login')
   }

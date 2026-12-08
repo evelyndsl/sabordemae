@@ -1,5 +1,6 @@
 import { useRef, useState, type ChangeEvent, type CSSProperties } from 'react'
 import { ImagePlus, RotateCcw, Trash2 } from 'lucide-react'
+import { AvisosAparelho } from '@/components/avisos-aparelho'
 import { FormStatus } from '@/components/form-status'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -267,9 +268,10 @@ export default function SettingsPage() {
       <div className="page-head">
         <div>
           <h2 className="page-head__title">Configurações</h2>
-          <p className="page-head__text">Nome, logo e cores do aplicativo de pedidos e do painel. As mudanças valem para todos assim que você salvar.</p>
+          <p className="page-head__text">Avisos de pedido neste aparelho e nome, logo e cores do aplicativo de pedidos e do painel. As mudanças de marca valem para todos assim que você salvar.</p>
         </div>
       </div>
+      <AvisosAparelho />
       <MarcaSection />
       <CoresSection />
     </div>

@@ -235,3 +235,15 @@ model AdminUser {
   usuario   String @unique @db.VarChar(60)
   senhaHash String
 }
+
+// Aparelho do lojista que ativou os avisos de novo pedido (Web Push: app do painel instalado no celular
+// ou navegador do computador). O endpoint identifica o aparelho; p256dh e auth cifram a mensagem.
+model InscricaoPush {
+  id        Int      @id @default(autoincrement())
+  endpoint  String   @unique
+  p256dh    String   @db.VarChar(200)
+  auth      String   @db.VarChar(100)
+  // Admin que ativou (só para referência; o aviso vai para todos os aparelhos inscritos).
+  usuario   String   @db.VarChar(60)
+  criadoEm  DateTime @default(now())
+}
