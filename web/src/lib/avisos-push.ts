@@ -36,6 +36,29 @@ export function chaveParaBytes(base64: string): Uint8Array<ArrayBuffer> {
   return bytes
 }
 
+function mesmaChave(atual: ArrayBuffer | null, nova: Uint8Array) {
+  if (!atual) return false
+  const bytes = new Uint8Array(atual)
+  return bytes.length === nova.length && bytes.every((b, i) => b === nova[i])
+}
+
+/** Explica por que o navegador recusou a ativação. O erro técnico completo vai para o console. */
+export function mensagemDeErro(err: unknown): string {
+  switch (err instanceof Error ? err.name : '') {
+    case 'NotAllowedError':
+      return 'O navegador não permitiu os avisos. Libere as notificações deste site nas configurações do navegador e tente de novo.'
+    case 'AbortError':
+      return (
+        'O navegador não conseguiu se registrar no serviço de avisos. Janelas anônimas não recebem avisos; no Brave, ' +
+        'ative "Usar os serviços do Google para mensagens push" em brave://settings/privacy e tente de novo.'
+      )
+    case 'InvalidAccessError':
+      return 'A chave de avisos configurada no servidor é inválida (VAPID_PUBLIC_KEY).'
+    default:
+      return 'Não foi possível ativar os avisos neste aparelho. Tente de novo.'
+  }
+}
+
 export function ambienteAtual(): Ambiente {
   return {
     temPush: 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window,
@@ -66,9 +89,15 @@ export async function ativarAvisos(chavePublica: string): Promise<EstadoAvisos> 
   if (permissao !== 'granted') return 'desativado' // fechou o pedido sem escolher
 
   const registro = await navigator.serviceWorker.ready
-  const inscricao =
-    (await registro.pushManager.getSubscription()) ??
-    (await registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveParaBytes(chavePublica) }))
+  const chave = chaveParaBytes(chavePublica)
+
+  // Inscrição antiga feita com outra chave (ex.: chaves VAPID trocadas) não recebe mais nada: refaz.
+  let inscricao = await registro.pushManager.getSubscription()
+  if (inscricao && !mesmaChave(inscricao.options.applicationServerKey, chave)) {
+    await inscricao.unsubscribe()
+    inscricao = null
+  }
+  inscricao ??= await registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chave })
 
   try {
     await api.ativarPush(paraApi(inscricao))

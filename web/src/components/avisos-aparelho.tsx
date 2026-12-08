@@ -9,6 +9,7 @@ import {
   desativarAvisos,
   estadoDoAmbiente,
   inscricaoAtual,
+  mensagemDeErro,
   sincronizarInscricao,
   type EstadoAvisos,
 } from '@/lib/avisos-push'
@@ -72,7 +73,8 @@ export function AvisosAparelho() {
         setEstado(await ativarAvisos(chave))
       }
     } catch (err) {
-      setErro(err instanceof ApiError ? err.message : 'Não foi possível ativar os avisos neste aparelho. Tente de novo.')
+      console.error('Avisos de novo pedido:', err)
+      setErro(err instanceof ApiError ? err.message : mensagemDeErro(err))
     } finally {
       setOcupado(false)
     }

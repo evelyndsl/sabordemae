@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chaveParaBytes, estadoDoAmbiente } from '@/lib/avisos-push'
+import { chaveParaBytes, estadoDoAmbiente, mensagemDeErro } from '@/lib/avisos-push'
 
 describe('estadoDoAmbiente', () => {
   it('no iPhone sem o painel instalado, pede para instalar', () => {
@@ -31,5 +31,23 @@ describe('chaveParaBytes', () => {
   it('uma chave pública VAPID tem 65 bytes', () => {
     const chave = 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U'
     expect(chaveParaBytes(chave)).toHaveLength(65)
+  })
+})
+
+describe('mensagemDeErro', () => {
+  const erro = (name: string, message = 'detalhe') => Object.assign(new Error(message), { name })
+
+  it('explica a falha do serviço de push (Brave, janela anônima) sem o detalhe técnico', () => {
+    const msg = mensagemDeErro(erro('AbortError', 'Registration failed - push service error'))
+    expect(msg).toContain('brave://settings/privacy')
+    expect(msg).not.toContain('Registration failed')
+  })
+
+  it('aponta a chave VAPID inválida', () => {
+    expect(mensagemDeErro(erro('InvalidAccessError'))).toContain('VAPID_PUBLIC_KEY')
+  })
+
+  it('erro desconhecido mostra a mensagem genérica', () => {
+    expect(mensagemDeErro(erro('TypeError', 'algo quebrou'))).toBe('Não foi possível ativar os avisos neste aparelho. Tente de novo.')
   })
 })
