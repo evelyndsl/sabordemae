@@ -1,4 +1,5 @@
-import webpush from "web-push";
+// web-push 4 é ESM puro e só tem exports nomeados (não existe `import webpush from "web-push"`).
+import { sendNotification } from "web-push";
 import { env } from "../lib/env.js";
 import { prisma } from "../lib/prisma.js";
 import { montarAviso } from "./notificacao.js";
@@ -19,7 +20,7 @@ export type ConfigVapid = { subject: string; publicKey: string; privateKey: stri
 export type EnviarPush = (inscricao: Inscricao, payload: string, vapid: ConfigVapid) => Promise<unknown>;
 
 const enviarComWebPush: EnviarPush = (inscricao, payload, vapid) =>
-  webpush.sendNotification(inscricao, payload, {
+  sendNotification(inscricao, payload, {
     vapidDetails: vapid,
     TTL: VALIDADE_S,
     urgency: "high",
