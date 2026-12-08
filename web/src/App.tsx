@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { CookieBanner } from '@/components/cookie-banner'
+import { InstalarApp } from '@/components/instalar-app'
 import { AuthProvider } from '@/context/auth'
 import { BrandProvider } from '@/context/brand'
 import AdminLayout from '@/pages/admin/AdminLayout'
@@ -50,6 +51,7 @@ export default function App() {
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
           <CookieBanner />
+          <InstalarApp />
         </AuthProvider>
       </BrandProvider>
     </BrowserRouter>

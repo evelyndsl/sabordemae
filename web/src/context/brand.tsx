@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { api } from '@/lib/api'
+import { sincronizarCorDaBarra } from '@/lib/barra-status'
+import { aplicarManifesto } from '@/lib/manifesto'
 import { gerarCss } from '@/lib/tema'
 import type { Marca } from '@/types/types'
 
@@ -38,6 +40,7 @@ export function aplicarMarca(marca: Marca) {
   }
   estilo.textContent = gerarCss(marca.cores)
   document.title = marca.nome
+  sincronizarCorDaBarra()
 }
 
 export const escopoDaRota = (pathname: string) => (pathname.startsWith('/admin') ? 'admin' : 'publico')
@@ -64,6 +67,8 @@ export function BrandProvider({ children }: { children: ReactNode }) {
   // Aplicativo de pedidos e painel do admin têm paletas separadas.
   useLayoutEffect(() => {
     document.documentElement.dataset.escopo = escopoDaRota(pathname)
+    sincronizarCorDaBarra()
+    aplicarManifesto(pathname)
   }, [pathname])
 
   const atualizar = useCallback((nova: Marca) => {

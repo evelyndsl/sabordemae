@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { sincronizarCorDaBarra } from '@/lib/barra-status'
 
 const KEY = 'delivery:theme'
 
@@ -25,6 +26,7 @@ export function ThemeToggle({ className }: { className?: string }) {
     const next = !dark
     setDark(next)
     document.documentElement.classList.toggle('dark', next)
+    sincronizarCorDaBarra()
     try { localStorage.setItem(KEY, next ? 'dark' : 'light') } catch { /* ignorar */ }
   }
 

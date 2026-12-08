@@ -1,10 +1,41 @@
-﻿import tailwindcss from '@tailwindcss/vite'
+import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import path from 'node:path'
+import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      // Versão nova publicada = o app se atualiza sozinho na próxima abertura.
+      registerType: 'autoUpdate',
+      // Ícones gerados por `npm run pwa:icons` (pwa-assets.config.ts).
+      pwaAssets: { config: true, overrideManifestIcons: true, injectThemeColor: false },
+      manifest: {
+        id: '/',
+        name: 'Sabor de Mãe',
+        short_name: 'Sabor de Mãe',
+        description: 'Peça mini salgados do Sabor de Mãe: escolha os sabores, entrega ou retirada e acompanhe o pedido.',
+        lang: 'pt-BR',
+        start_url: '/pedido',
+        scope: '/',
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#fff8f0',
+        theme_color: '#fff8f0',
+        categories: ['food', 'shopping'],
+      },
+      workbox: {
+        // Só o "esqueleto" do app (HTML, JS, CSS, fontes e ícones) fica salvo no aparelho.
+        // A API está em outro domínio e não passa pelo cache: pedidos, preços e status são sempre ao vivo.
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        navigateFallback: '/index.html',
+        cleanupOutdatedCaches: true,
+      },
+    }),
+  ],
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, 'src') },
   },
