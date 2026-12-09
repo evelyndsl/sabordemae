@@ -8,7 +8,6 @@ import { cuponsRoutes } from "./cupons.js";
 import { healthRoutes } from "./health.js";
 import { marcaRoutes } from "./marca.js";
 import { pedidosRoutes } from "./pedidos.js";
-import { pushRoutes } from "./push.js";
 
 export const routes: FastifyPluginAsyncZod = async (app) => {
   await app.register(healthRoutes);
@@ -16,7 +15,6 @@ export const routes: FastifyPluginAsyncZod = async (app) => {
   await app.register(marcaRoutes);
   await app.register(bebidasRoutes);
   await app.register(pedidosRoutes);
-  await app.register(pushRoutes);
   await app.register(cuponsRoutes);
   await app.register(authRoutes);
   await app.register(cronRoutes);

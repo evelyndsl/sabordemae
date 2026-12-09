@@ -3,7 +3,6 @@ import { z } from "zod";
 import { criarPedidoSchema, paraResposta, pedidoRespostaSchema } from "../schemas/pedido.js";
 import { notificarNovoPedido } from "../services/notificacao.js";
 import { buscarPedidoPorCodigo, criarPedido } from "../services/pedidos.js";
-import { notificarNovoPedidoPush } from "../services/push.js";
 
 export const pedidosRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
@@ -14,9 +13,8 @@ export const pedidosRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (request, reply) => {
       const pedido = await criarPedido(request.body);
-      // Aguarda os avisos (ntfy e push do painel, em paralelo; têm tempo limite e nunca lançam erro):
-      // na Vercel a função encerra junto com a resposta.
-      await Promise.all([notificarNovoPedido(pedido), notificarNovoPedidoPush(pedido)]);
+      // Aguarda o aviso (tem tempo limite e nunca lança erro): na Vercel a função encerra junto com a resposta.
+      await notificarNovoPedido(pedido);
       return reply.status(201).send(paraResposta(pedido));
     },
   );

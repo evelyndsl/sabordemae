@@ -30,11 +30,6 @@ export default function PrivacyPage() {
           quando você escolhe entrega.
         </li>
         <li>
-          <b>Identificador de notificações</b> do seu aparelho, somente se você
-          ativar os avisos no app instalado. Ele é apagado quando o pedido é
-          finalizado ou quando você desativa os avisos.
-        </li>
-        <li>
           <b>Dados guardados no seu aparelho</b>, se você aceitar: nome,
           telefone e endereço do último pedido. Veja a{" "}
           <Link to="/politica-de-cookies" className="underline">
@@ -64,7 +59,6 @@ export default function PrivacyPage() {
           do pedido.
         </li>
         <li>Preencher o formulário da próxima vez, somente se você aceitar.</li>
-        <li>Avisar sobre o andamento do pedido, somente se você ativar.</li>
         <li>
           Controle e organização da loja, como o histórico de pedidos e os
           relatórios do painel.
@@ -79,8 +73,8 @@ export default function PrivacyPage() {
       <p>
         Tratamos os dados do pedido para executar o contrato que você pede ao
         fazer a compra (LGPD, art. 7º, V). Lembrar seus dados neste aparelho
-        e enviar os avisos do pedido dependem do seu consentimento (art. 7º, I),
-        que você pode retirar a qualquer momento.
+        depende do seu consentimento (art. 7º, I), que você pode retirar a
+        qualquer momento.
       </p>
 
       <h2>Com quem os dados passam</h2>
@@ -103,12 +97,6 @@ export default function PrivacyPage() {
           retirada) e o valor. Ela não leva nome, telefone nem endereço.
         </li>
       </ul>
-
-      <p className="mt-2">
-        Os <b>avisos do seu pedido</b>, se ativados, passam pelo serviço de push
-        do seu navegador ou celular (Google, Apple, Mozilla ou Microsoft). Eles
-        levam o código do pedido e o andamento, sem nome, telefone ou endereço.
-      </p>
 
       <h2>Por quanto tempo guardamos</h2>
       <p>

@@ -7,12 +7,6 @@ import { calcularDesconto, chaveDeUso, validarCupom } from "./cupons.js";
 import { validarPedidoNoFuncionamento } from "./funcionamento.js";
 import { calcularPreco, paraCentavos } from "./preco.js";
 import { calcularPrazoPix } from "./prazoPix.js";
-import {
-  limparInscricoesDeFinalizados,
-  montarAvisoPrevisao,
-  montarAvisoStatus,
-  notificarCliente,
-} from "./push.js";
 
 export class SaborInvalidoError extends RegraDeNegocioError {}
 
@@ -249,7 +243,7 @@ export async function atualizarStatusPedido(codigo: string, status: StatusPedido
 
   const mudou = status !== pedido.status;
 
-  const atualizado = await prisma.pedido.update({
+  return prisma.pedido.update({
     where: { codigo },
     data: {
       status,
@@ -260,11 +254,6 @@ export async function atualizarStatusPedido(codigo: string, status: StatusPedido
     },
     include: incluirItens,
   });
-
-  // Aguardado (com tempo limite e sem lançar erro): na Vercel a função encerra junto com a resposta.
-  if (mudou) await notificarCliente(codigo, montarAvisoStatus(atualizado));
-  if (status === StatusPedido.FINALIZADO) await limparInscricoesDeFinalizados();
-  return atualizado;
 }
 
 // Pedido que já saiu (em rota de entrega ou pronto para retirada) não precisa mais de clique manual:
@@ -276,7 +265,6 @@ export async function finalizarPedidosEmAberto() {
     where: { status: { in: [StatusPedido.EM_ROTA_ENTREGA, StatusPedido.PRONTO_RETIRADA] } },
     data: { status: StatusPedido.FINALIZADO },
   });
-  await limparInscricoesDeFinalizados();
   return count;
 }
 
@@ -289,14 +277,11 @@ export async function definirTempoPreparoPedido(codigo: string, minutos: number)
     throw new RegraDeNegocioError("Este pedido tem horário agendado; o tempo de preparo só vale para pedidos sem horário.");
   }
 
-  const previsaoEm = new Date(Date.now() + minutos * 60_000);
-  const atualizado = await prisma.pedido.update({
+  return prisma.pedido.update({
     where: { codigo },
-    data: { tempoPreparoMin: minutos, previsaoEm },
+    data: { tempoPreparoMin: minutos, previsaoEm: new Date(Date.now() + minutos * 60_000) },
     include: incluirItens,
   });
-  await notificarCliente(codigo, montarAvisoPrevisao(codigo, previsaoEm));
-  return atualizado;
 }
 
 // Exclusão definitiva: os itens do pedido são apagados junto (onDelete: Cascade).

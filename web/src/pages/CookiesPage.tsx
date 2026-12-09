@@ -30,12 +30,6 @@ const ITENS = [
     tipo: "Preferências (precisa do seu consentimento)",
     prazo: "Até você apagar ou recusar",
   },
-  {
-    chave: "saborDeMae:avisosCliente",
-    para: "Lembrar que você ativou os avisos dos pedidos no app instalado.",
-    tipo: "Preferência (só se você ativar)",
-    prazo: "Até você limpar os dados do app",
-  },
 ];
 
 export default function CookiesPage() {

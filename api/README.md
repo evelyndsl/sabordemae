@@ -42,8 +42,6 @@ Copie `.env.example` para `.env` (o `.env` nunca vai para o git).
 | `JWT_SECRET` | sim | Segredo do token do admin, mínimo de 32 caracteres. Gere com `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`. |
 | `CRON_SECRET` | em produção | Segredo (mínimo de 16 caracteres) de `GET /cron/finalizar-pedidos`. Sem ele a rota responde 401 e os pedidos não são finalizados automaticamente. |
 | `WEB_URL` | não | Origem do front liberada no CORS (uma só, sem barra no final). Padrão `http://localhost:5173`. **Em produção, use a URL do front.** |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | não | Chaves do aviso de novo pedido no app do painel (Web Push). Gere uma vez com `npx web-push generate-vapid-keys` e não troque depois (os aparelhos inscritos precisariam ativar de novo). Sem elas o push fica desligado. |
-| `VAPID_SUBJECT` | não | Contato exigido pelos serviços de push: `mailto:seu@email` ou a URL do site. Padrão: `WEB_URL`. |
 | `PORT` | não | Porta local (padrão `3333`). |
 | `NODE_ENV` | não | `development`, `production` ou `test`. |
 | `ADMIN_USER`, `ADMIN_PASSWORD` | só no seed | Login do admin criado/atualizado por `npm run db:seed`. |
@@ -97,7 +95,7 @@ npm test
 A API roda na Vercel como função serverless (a entrada é `src/index.ts`, que exporta o handler; o `vercel.json` só desliga o deploy automático da `main` e agenda o cron). Resumo:
 
 1. Crie um projeto na Vercel apontando para este repositório com **Root Directory = `api`**.
-2. Configure `DATABASE_URL`, `JWT_SECRET`, `CRON_SECRET` e `WEB_URL` (URL do front em produção). Para o aviso de novo pedido no painel, também `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT`.
+2. Configure `DATABASE_URL`, `JWT_SECRET`, `CRON_SECRET` e `WEB_URL` (URL do front em produção).
 3. Aplique as migrations e o seed no banco de produção (a Vercel não faz isso):
    ```bash
    # bash
@@ -145,17 +143,6 @@ Excluir o pedido libera o uso do cupom.
 
 Cadastro pelo painel (**Cupons**), com as rotas do admin `GET /admin/cupons`, `POST /cupons` `{ codigo, tipo, tipoDesconto, valor, descontoMaximo?, inicio?, fim? }`, `PATCH /cupons/{id}` `{ ativo?, inicio?, fim? }` e `DELETE /cupons/{id}` (só cupom nunca usado; senão 409). Código e desconto não são editáveis depois de criado. Nos cupons por período, `fim` pode mudar sempre (sem ficar no passado) e `inicio` só enquanto o cupom nunca foi usado.
 
-## Aviso de novo pedido (ntfy e Web Push)
-
-Cada pedido novo dispara dois avisos em paralelo, ambos opcionais, com o mesmo texto (código, quantidade, entrega ou retirada e total, sem dados do cliente). Nenhum deles atrapalha o pedido se falhar (tempo limite de 3 s cada).
-
-- **ntfy** (`NTFY_TOPIC`): publica no tópico; quem assina recebe no app do ntfy.
-- **Web Push** (`VAPID_*`): vai para os aparelhos onde o lojista ativou os avisos em **Configurações** no painel (Android, computador e iPhone/iPad com iOS 16.4+ e o painel instalado na tela de início). Ao tocar, abre o pedido no painel. Aparelho que não existe mais (app desinstalado, permissão retirada) é removido no envio seguinte. Sair do painel desativa os avisos naquele aparelho.
-
-## Avisos para o cliente (Web Push)
-
-Usam as mesmas chaves `VAPID_*`. O cliente que ativou os avisos no app instalado é avisado quando o admin muda o pedido para **pagamento aprovado**, **em produção**, **em rota de entrega** ou **pronto para retirada**, e quando informa o tempo de preparo. As passagens automáticas de status não avisam. A mensagem leva só o código e o andamento. As inscrições ficam em `InscricaoPushCliente`, uma por pedido e aparelho (máximo de 5 aparelhos por pedido), e são apagadas quando o pedido é finalizado ou excluído. Como a rota é pública, só são aceitos endereços dos serviços de push do Google, Apple, Mozilla e Microsoft.
-
 ## Rotas
 
 | Método | Rota | Acesso |
@@ -166,15 +153,11 @@ Usam as mesmas chaves `VAPID_*`. O cliente que ativou os avisos no app instalado
 | GET | `/bebidas/:id/foto` (foto da bebida; `?v=` é a versão, 404 se não houver) | público |
 | POST | `/pedido` (limite: 10/min) | público |
 | GET | `/pedido/:codigo` | público |
-| GET | `/push/chave` (chave pública VAPID; `null` se o push não estiver configurado) | público |
-| POST | `/pedido/:codigo/push` (liga o aparelho aos avisos do pedido), `/push/cancelar` `{ endpoint }` (limite: 30/min) | público |
 | POST | `/auth/login` (limite: 5/min) | público |
 | GET | `/cron/finalizar-pedidos` (devolve `{ finalizados, cuponsApagados }`) | `CRON_SECRET` |
 | GET | `/pedidos`, `/admin/sabores`, `/admin/bebidas` (todas, com `vendaAtiva`) | admin |
 | PUT | `/pedido/:codigo/status`, `/pedido/:codigo/tempo-preparo` | admin |
 | PUT | `/tempo-preparo`, `/taxa-entrega`, `/pix`, `/valores`, `/funcionamento`, `/ferias` | admin |
-| GET | `/admin/push/chave` (chave pública VAPID; `null` se o push não estiver configurado) | admin |
-| POST | `/admin/push/inscricao` (ativa os avisos no aparelho: `PushSubscription.toJSON()`), `/admin/push/cancelar` `{ endpoint }` | admin |
 | PUT | `/marca` (nome e cores), `/marca/logo` (logo em base64; `modo`: `claro` ou `escuro`) | admin |
 | DELETE | `/pedido/:codigo` (exclusão definitiva), `/marca/logo` (`?modo=escuro` remove só a logo do modo escuro) | admin |
 | POST | `/sabores`, `/bebidas` | admin |
