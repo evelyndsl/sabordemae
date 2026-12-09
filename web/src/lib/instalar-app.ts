@@ -3,6 +3,7 @@
 // - iPhone/iPad: não existe esse evento; mostramos o passo a passo do Safari (Compartilhar → Adicionar à Tela de Início).
 
 export const DISPENSA_KEY = 'saborDeMae:instalarDispensado'
+export const DISPENSA_PAINEL_KEY = 'saborDeMae:instalarPainelDispensado'
 /** Depois de "Agora não", o convite volta só depois deste prazo. */
 export const DIAS_DISPENSADO = 14
 const DIA_MS = 24 * 60 * 60 * 1000

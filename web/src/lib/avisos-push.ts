@@ -1,7 +1,9 @@
 import { api } from '@/lib/api'
+import { armazenamentoPadrao, type Armazenamento } from '@/lib/consentimento'
 import { detectarPlataforma, estaInstalado } from '@/lib/instalar-app'
 
-// Avisos de novo pedido no aparelho do lojista (Web Push). Funcionam com o app fechado:
+// Web Push: base comum e avisos de novo pedido no aparelho do lojista (os do cliente ficam em avisos-cliente.ts).
+// Funcionam com o app fechado:
 // Android e computador (Chrome, Edge, Firefox) e iPhone/iPad com iOS 16.4+ e o painel instalado na tela de início.
 
 export type EstadoAvisos =
@@ -18,6 +20,42 @@ interface Ambiente {
   temPush: boolean
   ios: boolean
   instalado: boolean
+}
+
+// O navegador tem uma inscrição só por aparelho, usada pelo painel e pelo cliente. Estas marcas dizem
+// quem a está usando, para que desativar um lado não desligue o outro.
+export const PAINEL_KEY = 'saborDeMae:avisosPainel'
+export const CLIENTE_KEY = 'saborDeMae:avisosCliente'
+
+function ler(chave: string, storage: Armazenamento | null) {
+  try {
+    return storage?.getItem(chave) ?? null
+  } catch {
+    return null
+  }
+}
+
+export function marcarUso(chave: string, ativo: boolean, storage: Armazenamento | null = armazenamentoPadrao()) {
+  try {
+    storage?.setItem(chave, ativo ? '1' : '0')
+  } catch {
+    /* armazenamento bloqueado: vale o padrão */
+  }
+}
+
+export function clienteUsaAvisos(storage: Armazenamento | null = armazenamentoPadrao()) {
+  return ler(CLIENTE_KEY, storage) === '1'
+}
+
+/** Sem marca do painel, a inscrição é dele (ativada antes de existirem os avisos do cliente). */
+export function painelUsaAvisos(storage: Armazenamento | null = armazenamentoPadrao()) {
+  const marca = ler(PAINEL_KEY, storage)
+  return marca ? marca === '1' : !clienteUsaAvisos(storage)
+}
+
+/** Antes de o cliente ativar: registra se a inscrição que já existe é do painel. */
+export function fixarUsoDoPainel(temInscricao: boolean, storage: Armazenamento | null = armazenamentoPadrao()) {
+  if (!ler(PAINEL_KEY, storage)) marcarUso(PAINEL_KEY, temInscricao && !clienteUsaAvisos(storage), storage)
 }
 
 /** O que dá para fazer neste aparelho, antes de consultar a API e o service worker. */
@@ -74,20 +112,13 @@ export async function inscricaoAtual(): Promise<PushSubscription | null> {
   return (await registro?.pushManager.getSubscription()) ?? null
 }
 
-function paraApi(inscricao: PushSubscription) {
+export function paraApi(inscricao: PushSubscription) {
   const json = inscricao.toJSON()
   return { endpoint: inscricao.endpoint, keys: { p256dh: json.keys?.p256dh ?? '', auth: json.keys?.auth ?? '' } }
 }
 
-/**
- * Ativa os avisos. Chame direto do clique: o iPhone só mostra o pedido de permissão em resposta a um toque,
- * por isso a chave pública já precisa ter sido buscada antes.
- */
-export async function ativarAvisos(chavePublica: string): Promise<EstadoAvisos> {
-  const permissao = await Notification.requestPermission()
-  if (permissao === 'denied') return 'bloqueado'
-  if (permissao !== 'granted') return 'desativado' // fechou o pedido sem escolher
-
+/** Devolve a inscrição do aparelho, criando-a se preciso. Exige a permissão já concedida. */
+export async function obterInscricao(chavePublica: string): Promise<PushSubscription> {
   const registro = await navigator.serviceWorker.ready
   const chave = chaveParaBytes(chavePublica)
 
@@ -97,23 +128,37 @@ export async function ativarAvisos(chavePublica: string): Promise<EstadoAvisos> 
     await inscricao.unsubscribe()
     inscricao = null
   }
-  inscricao ??= await registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chave })
+  return inscricao ?? (await registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chave }))
+}
 
+/**
+ * Ativa os avisos do painel. Chame direto do clique: o iPhone só mostra o pedido de permissão em resposta a um
+ * toque, por isso a chave pública já precisa ter sido buscada antes.
+ */
+export async function ativarAvisos(chavePublica: string): Promise<EstadoAvisos> {
+  const permissao = await Notification.requestPermission()
+  if (permissao === 'denied') return 'bloqueado'
+  if (permissao !== 'granted') return 'desativado' // fechou o pedido sem escolher
+
+  const inscricao = await obterInscricao(chavePublica)
   try {
     await api.ativarPush(paraApi(inscricao))
   } catch (err) {
-    await inscricao.unsubscribe().catch(() => {}) // sem registro na API, não fica "meio ativado"
+    // Sem registro na API, não fica "meio ativado".
+    if (!clienteUsaAvisos()) await inscricao.unsubscribe().catch(() => {})
     throw err
   }
+  marcarUso(PAINEL_KEY, true)
   return 'ativado'
 }
 
-/** Desativa os avisos neste aparelho (na API e no navegador). */
+/** Desativa os avisos do painel neste aparelho (na API e, se o cliente não os usa, no navegador). */
 export async function desativarAvisos() {
   const inscricao = await inscricaoAtual()
+  marcarUso(PAINEL_KEY, false)
   if (!inscricao) return
   await api.cancelarPush(inscricao.endpoint).catch(() => {}) // se a API falhar, ela remove sozinha no próximo envio
-  await inscricao.unsubscribe()
+  if (!clienteUsaAvisos()) await inscricao.unsubscribe()
 }
 
 /** Reenvia a inscrição que já existe (refaz o registro se a API o perdeu). Nunca lança erro. */

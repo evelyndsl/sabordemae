@@ -148,6 +148,12 @@ export const api = {
     request<Cupom>('/cupom/validar', { method: 'POST', body: { codigo, telefone } }),
   buscarPedido: (codigo: string) => request<Pedido>(`/pedido/${encodeURIComponent(codigo)}`),
 
+  // Avisos de andamento do pedido no app do cliente (Web Push)
+  chavePushCliente: () => request<{ chavePublica: string | null }>('/push/chave'),
+  ativarPushCliente: (codigo: string, inscricao: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
+    request<void>(`/pedido/${encodeURIComponent(codigo)}/push`, { method: 'POST', body: inscricao }),
+  cancelarPushCliente: (endpoint: string) => request<void>('/push/cancelar', { method: 'POST', body: { endpoint } }),
+
   // Admin
   login: (usuario: string, senha: string) =>
     request<{ token: string }>('/auth/login', { method: 'POST', body: { usuario, senha } }),

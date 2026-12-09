@@ -205,6 +205,8 @@ model Pedido {
   itens                ItemPedido[]
   // Sem itens = sem bebida. O valor das bebidas já está somado ao total.
   bebidas              ItemBebida[]
+  // Aparelhos do cliente que recebem os avisos deste pedido.
+  inscricoesPush       InscricaoPushCliente[]
 
   @@index([status, criadoEm])
 }
@@ -246,4 +248,19 @@ model InscricaoPush {
   // Admin que ativou (só para referência; o aviso vai para todos os aparelhos inscritos).
   usuario   String   @db.VarChar(60)
   criadoEm  DateTime @default(now())
+}
+
+// Aparelho do cliente que recebe os avisos de um pedido (Web Push). Uma linha por pedido e aparelho;
+// é apagada quando o pedido é finalizado ou excluído.
+model InscricaoPushCliente {
+  id       Int      @id @default(autoincrement())
+  pedidoId String   @db.Uuid
+  pedido   Pedido   @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  endpoint String
+  p256dh   String   @db.VarChar(200)
+  auth     String   @db.VarChar(100)
+  criadoEm DateTime @default(now())
+
+  @@unique([pedidoId, endpoint])
+  @@index([endpoint])
 }

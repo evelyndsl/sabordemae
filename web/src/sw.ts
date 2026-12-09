@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 // Service worker do app (compilado pelo vite-plugin-pwa, estratégia injectManifest).
 // 1. Guarda o "esqueleto" do app para abrir rápido (a API nunca passa por aqui: está em outro domínio).
-// 2. Recebe o aviso de novo pedido (Web Push) e o mostra como notificação no aparelho do lojista.
+// 2. Recebe os avisos (Web Push) e os mostra como notificação: novo pedido para o lojista, andamento para o cliente.
 import { clientsClaim } from 'workbox-core'
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
@@ -24,7 +24,7 @@ interface AvisoPush {
   tag: string
 }
 
-const AVISO_PADRAO: AvisoPush = { title: 'Novo pedido', body: 'Abra o painel para ver.', url: '/admin/dashboard', tag: 'pedido' }
+const AVISO_PADRAO: AvisoPush = { title: 'Sabor de Mãe', body: 'Abra o app para ver.', url: '/pedido', tag: 'pedido' }
 
 function lerAviso(event: PushEvent): AvisoPush {
   try {
@@ -48,18 +48,19 @@ self.addEventListener('push', (event) => {
   )
 })
 
-// Toque na notificação: abre o pedido no painel, reaproveitando uma janela do painel já aberta.
+// Toque na notificação: abre o pedido, reaproveitando uma janela já aberta do mesmo app (painel ou cliente).
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const destino = new URL((event.notification.data as { url?: string } | null)?.url ?? '/admin/dashboard', self.location.origin)
+  const destino = new URL((event.notification.data as { url?: string } | null)?.url ?? '/pedido', self.location.origin)
+  const ehDoPainel = (url: URL) => url.pathname.startsWith('/admin')
 
   event.waitUntil(
     (async () => {
       const janelas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-      const doPainel = janelas.find((j) => new URL(j.url).pathname.startsWith('/admin')) ?? janelas[0]
-      if (doPainel) {
-        await doPainel.focus()
-        if ('navigate' in doPainel) await doPainel.navigate(destino.href)
+      const janela = janelas.find((j) => ehDoPainel(new URL(j.url)) === ehDoPainel(destino))
+      if (janela) {
+        await janela.focus()
+        if ('navigate' in janela) await janela.navigate(destino.href)
         return
       }
       await self.clients.openWindow(destino.href)

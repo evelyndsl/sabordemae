@@ -152,6 +152,10 @@ Cada pedido novo dispara dois avisos em paralelo, ambos opcionais, com o mesmo t
 - **ntfy** (`NTFY_TOPIC`): publica no tópico; quem assina recebe no app do ntfy.
 - **Web Push** (`VAPID_*`): vai para os aparelhos onde o lojista ativou os avisos em **Configurações** no painel (Android, computador e iPhone/iPad com iOS 16.4+ e o painel instalado na tela de início). Ao tocar, abre o pedido no painel. Aparelho que não existe mais (app desinstalado, permissão retirada) é removido no envio seguinte. Sair do painel desativa os avisos naquele aparelho.
 
+## Avisos para o cliente (Web Push)
+
+Usam as mesmas chaves `VAPID_*`. O cliente que ativou os avisos no app instalado é avisado quando o admin muda o pedido para **pagamento aprovado**, **em produção**, **em rota de entrega** ou **pronto para retirada**, e quando informa o tempo de preparo. As passagens automáticas de status não avisam. A mensagem leva só o código e o andamento. As inscrições ficam em `InscricaoPushCliente`, uma por pedido e aparelho (máximo de 5 aparelhos por pedido), e são apagadas quando o pedido é finalizado ou excluído. Como a rota é pública, só são aceitos endereços dos serviços de push do Google, Apple, Mozilla e Microsoft.
+
 ## Rotas
 
 | Método | Rota | Acesso |
@@ -162,6 +166,8 @@ Cada pedido novo dispara dois avisos em paralelo, ambos opcionais, com o mesmo t
 | GET | `/bebidas/:id/foto` (foto da bebida; `?v=` é a versão, 404 se não houver) | público |
 | POST | `/pedido` (limite: 10/min) | público |
 | GET | `/pedido/:codigo` | público |
+| GET | `/push/chave` (chave pública VAPID; `null` se o push não estiver configurado) | público |
+| POST | `/pedido/:codigo/push` (liga o aparelho aos avisos do pedido), `/push/cancelar` `{ endpoint }` (limite: 30/min) | público |
 | POST | `/auth/login` (limite: 5/min) | público |
 | GET | `/cron/finalizar-pedidos` (devolve `{ finalizados, cuponsApagados }`) | `CRON_SECRET` |
 | GET | `/pedidos`, `/admin/sabores`, `/admin/bebidas` (todas, com `vendaAtiva`) | admin |

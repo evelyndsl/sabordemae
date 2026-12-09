@@ -4,7 +4,7 @@
  * - o do painel (public/manifest-admin.webmanifest), que abre em /admin.
  * O manifesto do painel só é oferecido em páginas /admin, então o app do cliente
  * não tem nenhum botão ou atalho para o painel. Para instalar o painel, abra /admin/login
- * e use "Instalar app" (Android) ou Compartilhar → "Adicionar à Tela de Início" (iPhone).
+ * e toque em "Instalar" no convite, ou use "Instalar app" (Android) ou Compartilhar → "Adicionar à Tela de Início" (iPhone).
  */
 export const MANIFESTO_CLIENTE = { href: '/manifest.webmanifest', titulo: 'Sabor de Mãe' }
 export const MANIFESTO_PAINEL = { href: '/manifest-admin.webmanifest', titulo: 'Painel' }

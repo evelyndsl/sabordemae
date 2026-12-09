@@ -24,7 +24,8 @@ export default defineConfig({
         description: 'Peça mini salgados do Sabor de Mãe: escolha os sabores, entrega ou retirada e acompanhe o pedido.',
         lang: 'pt-BR',
         start_url: '/pedido',
-        scope: '/',
+        // Só /pedido: com '/', o app do cliente englobaria /admin e o celular não instalaria o painel à parte.
+        scope: '/pedido',
         display: 'standalone',
         orientation: 'portrait',
         background_color: '#fff8f0',
