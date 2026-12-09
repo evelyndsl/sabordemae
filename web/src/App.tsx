@@ -1,19 +1,9 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { CookieBanner } from '@/components/cookie-banner'
 import { InstalarApp } from '@/components/instalar-app'
 import { AuthProvider } from '@/context/auth'
 import { BrandProvider } from '@/context/brand'
-import AdminLayout from '@/pages/admin/AdminLayout'
-import DashboardPage from '@/pages/admin/DashboardPage'
-import DrinksPage from '@/pages/admin/DrinksPage'
-import FlavorsPage from '@/pages/admin/FlavorsPage'
-import FuncionamentoPage from '@/pages/admin/FuncionamentoPage'
-import LoginPage from '@/pages/admin/LoginPage'
-import OrderDetailPage from '@/pages/admin/OrderDetailPage'
-import PixPage from '@/pages/admin/PixPage'
-import PricingPage from '@/pages/admin/PricingPage'
-import SettingsPage from '@/pages/admin/SettingsPage'
-import CouponsPage from '@/pages/admin/CouponsPage'
 import CookiesPage from '@/pages/CookiesPage'
 import PrivacyPage from '@/pages/PrivacyPage'
 import TermsPage from '@/pages/TermsPage'
@@ -21,11 +11,25 @@ import NotFoundPage from '@/pages/NotFoundPage'
 import OrderPage from '@/pages/order/OrderPage'
 import TrackingPage from '@/pages/order/TrackingPage'
 
+// O painel vira um chunk à parte: quem só faz pedidos não baixa o código do /admin.
+const AdminLayout = lazy(() => import('@/pages/admin/AdminLayout'))
+const DashboardPage = lazy(() => import('@/pages/admin/DashboardPage'))
+const DrinksPage = lazy(() => import('@/pages/admin/DrinksPage'))
+const FlavorsPage = lazy(() => import('@/pages/admin/FlavorsPage'))
+const FuncionamentoPage = lazy(() => import('@/pages/admin/FuncionamentoPage'))
+const LoginPage = lazy(() => import('@/pages/admin/LoginPage'))
+const OrderDetailPage = lazy(() => import('@/pages/admin/OrderDetailPage'))
+const PixPage = lazy(() => import('@/pages/admin/PixPage'))
+const PricingPage = lazy(() => import('@/pages/admin/PricingPage'))
+const SettingsPage = lazy(() => import('@/pages/admin/SettingsPage'))
+const CouponsPage = lazy(() => import('@/pages/admin/CouponsPage'))
+
 export default function App() {
   return (
     <BrowserRouter>
       <BrandProvider>
         <AuthProvider>
+          <Suspense fallback={<div role="status" aria-busy="true" aria-label="Carregando" className="min-h-screen" />}>
           <Routes>
             <Route path="/" element={<Navigate to="/pedido" replace />} />
             <Route path="/pedido" element={<OrderPage />} />
@@ -50,6 +54,7 @@ export default function App() {
 
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
+          </Suspense>
           <CookieBanner />
           <InstalarApp />
         </AuthProvider>
