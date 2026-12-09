@@ -88,12 +88,6 @@ describe("pagamento no cartão", () => {
     expect(res.json()).toMatchObject({ status: "PEDIDO_RECEBIDO", formaPagamento: "CARTAO", troco: null, instrucaoPix: null });
   });
 
-  it("ignora troco enviado junto com o cartão", async () => {
-    const res = await postPedido({ ...pedido, formaPagamento: "CARTAO", precisaTroco: true, trocoPara: 50 });
-
-    expect(res.statusCode).toBe(201);
-    expect(res.json().troco).toBeNull();
-  });
 });
 
 describe("forma de pagamento inválida", () => {

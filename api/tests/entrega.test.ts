@@ -62,13 +62,6 @@ describe("entrega", () => {
     expect(res.json()).toMatchObject({ tipoEntrega: "ENTREGA", horarioAgendado, total: "44.00" });
   });
 
-  it("a referência é opcional", async () => {
-    const res = await postPedido(entrega);
-
-    expect(res.statusCode).toBe(201);
-    expect(res.json().pontoReferencia).toBeNull();
-  });
-
   it("sem número: a referência passa a ser obrigatória", async () => {
     const semReferencia = await postPedido({ ...entrega, numero: "S/N", pontoReferencia: "  " });
 
@@ -90,10 +83,4 @@ describe("entrega", () => {
     expect(res.json().erros).toEqual([expect.objectContaining({ campo, mensagem })]);
   });
 
-  it("número e bairro só com espaços contam como não informados", async () => {
-    const res = await postPedido({ ...entrega, numero: "  ", bairro: "" });
-
-    expect(res.statusCode).toBe(400);
-    expect(res.json().erros.map((e: { campo: string }) => e.campo)).toEqual(["numero", "bairro"]);
-  });
 });

@@ -2,6 +2,8 @@
  * O site tem dois apps instaláveis:
  * - o do cliente (manifest.webmanifest, gerado pelo vite-plugin-pwa), que abre em /pedido;
  * - o do painel (public/manifest-admin.webmanifest), que abre em /admin.
+ * No build, /admin/* é servido pelo admin.html (vercel.json), que já traz o manifesto do painel no HTML;
+ * a troca por JavaScript abaixo só garante o mesmo comportamento no `npm run dev` e na navegação interna.
  * O manifesto do painel só é oferecido em páginas /admin, então o app do cliente
  * não tem nenhum botão ou atalho para o painel. Para instalar o painel, abra /admin/login
  * e toque em "Instalar" no convite, ou use "Instalar app" (Android) ou Compartilhar → "Adicionar à Tela de Início" (iPhone).

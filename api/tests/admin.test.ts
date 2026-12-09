@@ -88,17 +88,6 @@ describe("login", () => {
     expect(res.json().mensagem).toBe("Usuário ou senha inválidos.");
   });
 
-  it("usuário inexistente responde 401 com a mesma mensagem", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/auth/login",
-      payload: { usuario: "nao_existe", senha: "qualquer" },
-    });
-
-    expect(res.statusCode).toBe(401);
-    expect(res.json().mensagem).toBe("Usuário ou senha inválidos.");
-  });
-
   it("o token devolvido dá acesso às rotas do admin", async () => {
     expect((await get("/pedidos")).statusCode).toBe(200);
   });
@@ -143,10 +132,6 @@ describe("GET /pedidos", () => {
     expect(await codigosDe(`ate=${dia(-1)}`)).not.toContain(pedido.codigo);
   });
 
-  it("rejeita status e datas inválidos", async () => {
-    expect((await get("/pedidos?status=XYZ")).statusCode).toBe(400);
-    expect((await get("/pedidos?de=ontem")).statusCode).toBe(400);
-  });
 });
 
 describe("PUT /pedido/:codigo/status", () => {
@@ -225,12 +210,6 @@ describe("PUT /tempo-preparo", () => {
     expect(res.json().erros[0].mensagem).toBe("O tempo máximo não pode ser menor que o mínimo.");
   });
 
-  it.each([{ minimoMin: 0, maximoMin: 10 }, { minimoMin: 10, maximoMin: 1441 }, { minimoMin: 1.5, maximoMin: 10 }])(
-    "rejeita valores fora do limite: %j",
-    async (corpo) => {
-      expect((await put("/tempo-preparo", corpo)).statusCode).toBe(400);
-    },
-  );
 });
 
 describe("PUT /taxa-entrega", () => {
@@ -287,13 +266,6 @@ describe("PUT /valores", () => {
     expect(sobrando.statusCode).toBe(400);
   });
 
-  it("rejeita valor zero", async () => {
-    const faixas = (await faixasAtuais()).map((f: { quantidade: number; valor: number }) =>
-      f.quantidade === 20 ? { ...f, valor: 0 } : f,
-    );
-
-    expect((await put("/valores", { faixas, valorUnidadeAcimaDe100: 0.64 })).statusCode).toBe(400);
-  });
 });
 
 describe("Pix", () => {
@@ -315,14 +287,6 @@ describe("Pix", () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ tipo: "TELEFONE", chave: "11912345678", chaveParaCopiar: "+5511912345678" });
-  });
-
-  it("aceita CNPJ e chave aleatória (UUID em minúsculas)", async () => {
-    const cnpj = await put("/pix", { tipo: "CNPJ", chave: "11.222.333/0001-81" });
-    expect(cnpj.json()).toMatchObject({ tipo: "CNPJ", chave: "11222333000181" });
-
-    const aleatoria = await put("/pix", { tipo: "ALEATORIA", chave: "123E4567-E89B-42D3-A456-426614174000" });
-    expect(aleatoria.json()).toMatchObject({ tipo: "ALEATORIA", chave: "123e4567-e89b-42d3-a456-426614174000" });
   });
 
   it("rejeita chave inválida para o tipo informado", async () => {

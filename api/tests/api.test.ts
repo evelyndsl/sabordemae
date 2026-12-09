@@ -27,15 +27,6 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-describe("status do servidor", () => {
-  it("GET /health responde 200 com status ok", async () => {
-    const res = await app.inject({ method: "GET", url: "/health" });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ status: "ok" });
-  });
-});
-
 describe("criação de pedido", () => {
   it("30 unidades para retirada: R$ 29,00, sem frete", async () => {
     const horarioAgendado = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();

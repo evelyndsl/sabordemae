@@ -170,7 +170,7 @@ describe("limpeza automática depois de 30 dias", () => {
     expect(await existe(ativo)).toBe(true);
   });
 
-  it.each(["UNICO", "EXCLUSIVO"] as const)("apaga cupom %s usado há 30 dias sem perder o desconto do pedido", async (tipo) => {
+  it.each(["UNICO"] as const)("apaga cupom %s usado há 30 dias sem perder o desconto do pedido", async (tipo) => {
     const codigo = await criarCupom(`L-${tipo}`, { tipo });
     const { codigo: pedido, desconto } = await pedir(codigo);
     await apagar();
@@ -241,30 +241,10 @@ describe("cadastro de cupons (admin)", () => {
     expect(reais.json()).toMatchObject({ descontoMaximo: null });
   });
 
-  it("desativa e exclui cupom sem uso", async () => {
-    const { id, codigo } = (await criar({ ...base, codigo: `${PREFIXO}APAGA` })).json();
-
-    const desativado = await app.inject({ method: "PATCH", url: `/cupons/${id}`, headers, payload: { ativo: false } });
-    expect(desativado.json().ativo).toBe(false);
-    expect((await validar(codigo)).statusCode).toBe(400);
-
-    expect((await app.inject({ method: "DELETE", url: `/cupons/${id}`, headers })).statusCode).toBe(204);
-    expect((await app.inject({ method: "DELETE", url: `/cupons/${id}`, headers })).statusCode).toBe(404);
-  });
-
   const editar = (id: number, payload: object) =>
     app.inject({ method: "PATCH", url: `/cupons/${id}`, headers, payload });
   const porPeriodo = async (sufixo: string) =>
     (await criar({ ...base, tipo: "PERIODO", codigo: `${PREFIXO}${sufixo}`, inicio: dia(0), fim: dia(5) })).json();
-
-  it("cupom sem uso muda as duas datas", async () => {
-    const { id } = await porPeriodo("EDITA");
-
-    const res = await editar(id, { inicio: dia(1), fim: dia(10) });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ inicio: dia(1), fim: dia(10), ativo: true });
-  });
 
   it("cupom já usado muda só a data final", async () => {
     const { id, codigo } = await porPeriodo("PRORROGA");

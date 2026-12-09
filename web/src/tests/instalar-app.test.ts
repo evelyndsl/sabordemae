@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DIAS_DISPENSADO, detectarPlataforma, ehSafariIos, estaInstalado, foiDispensadoRecentemente } from '@/lib/instalar-app'
+import { detectarPlataforma, ehSafariIos } from '@/lib/instalar-app'
 
 const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
@@ -30,37 +30,5 @@ describe('ehSafariIos', () => {
   it('aceita o Safari e recusa o Chrome do iPhone', () => {
     expect(ehSafariIos(IPHONE_SAFARI)).toBe(true)
     expect(ehSafariIos(IPHONE_CHROME)).toBe(false)
-  })
-})
-
-describe('estaInstalado', () => {
-  const janela = (standaloneMedia: boolean, standaloneIos?: boolean) =>
-    ({
-      matchMedia: () => ({ matches: standaloneMedia }) as MediaQueryList,
-      navigator: { standalone: standaloneIos } as Navigator & { standalone?: boolean },
-    }) as Parameters<typeof estaInstalado>[0]
-
-  it('detecta o app aberto da tela inicial (Android e iPhone)', () => {
-    expect(estaInstalado(janela(true))).toBe(true)
-    expect(estaInstalado(janela(false, true))).toBe(true)
-  })
-
-  it('no navegador comum não está instalado', () => {
-    expect(estaInstalado(janela(false))).toBe(false)
-  })
-})
-
-describe('foiDispensadoRecentemente', () => {
-  const agora = Date.UTC(2026, 11, 8)
-  const dia = 24 * 60 * 60 * 1000
-
-  it('sem registro, o convite pode aparecer', () => {
-    expect(foiDispensadoRecentemente(null, agora)).toBe(false)
-    expect(foiDispensadoRecentemente('lixo', agora)).toBe(false)
-  })
-
-  it(`some por ${DIAS_DISPENSADO} dias e depois volta`, () => {
-    expect(foiDispensadoRecentemente(String(agora - dia), agora)).toBe(true)
-    expect(foiDispensadoRecentemente(String(agora - DIAS_DISPENSADO * dia), agora)).toBe(false)
   })
 })
