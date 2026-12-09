@@ -5,7 +5,6 @@ import { adminConfigRoutes } from "./config.js";
 import { adminCuponsRoutes } from "./cupons.js";
 import { adminMarcaRoutes } from "./marca.js";
 import { adminPedidosRoutes } from "./pedidos.js";
-import { adminPushRoutes } from "./push.js";
 import { adminSaboresRoutes } from "./sabores.js";
 
 // O hook vale para todas as rotas registradas dentro deste plugin: nenhuma rota do admin
@@ -19,5 +18,4 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
   await app.register(adminSaboresRoutes);
   await app.register(adminBebidasRoutes);
   await app.register(adminCuponsRoutes);
-  await app.register(adminPushRoutes);
 };

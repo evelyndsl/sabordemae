@@ -12,7 +12,6 @@ import {
   MessageSquare,
   Store,
 } from "lucide-react";
-import { AvisosCliente } from "@/components/avisos-cliente";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { ErrorState, LoadingState } from "@/components/state-views";
@@ -221,8 +220,6 @@ export default function TrackingPage() {
                 )
               )}
             </section>
-
-            <AvisosCliente codigo={p.codigo} />
 
             {aguardandoPagamento && extras.data?.pix.configurada && (
               <PixBox pix={extras.data.pix} pedido={p} />

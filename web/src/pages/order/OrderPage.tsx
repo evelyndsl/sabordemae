@@ -1,4 +1,3 @@
-import { AvisosCliente } from "@/components/avisos-cliente";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Clock, Info, MapPinCheck, Search, Store } from "lucide-react";
@@ -344,8 +343,6 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
   return (
     <form onSubmit={submit} noValidate className="page-columns">
       <div className="stack">
-        <AvisosCliente soConvite />
-
         {/* 1. Quantidade */}
         <Quantidade
           valores={valores}
