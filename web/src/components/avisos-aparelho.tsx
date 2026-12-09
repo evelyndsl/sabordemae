@@ -10,6 +10,7 @@ import {
   estadoDoAmbiente,
   inscricaoAtual,
   mensagemDeErro,
+  painelUsaAvisos,
   sincronizarInscricao,
   type EstadoAvisos,
 } from '@/lib/avisos-push'
@@ -48,7 +49,7 @@ export function AvisosAparelho() {
       if (!chavePublica) return definir('nao-configurado')
       if (Notification.permission === 'denied') return definir('bloqueado')
 
-      const inscricao = await inscricaoAtual()
+      const inscricao = painelUsaAvisos() ? await inscricaoAtual() : null
       if (inscricao) void sincronizarInscricao(inscricao)
       definir(inscricao && Notification.permission === 'granted' ? 'ativado' : 'desativado')
     })().catch(() => {

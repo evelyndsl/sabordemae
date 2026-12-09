@@ -1,13 +1,16 @@
 // web-push 4 é ESM puro e só tem exports nomeados (não existe `import webpush from "web-push"`).
 import { sendNotification } from "web-push";
 import { env } from "../lib/env.js";
+import { StatusPedido } from "../generated/prisma/enums.js";
+import { NaoEncontradoError, RegraDeNegocioError } from "../lib/errors.js";
 import { prisma } from "../lib/prisma.js";
 import { montarAviso } from "./notificacao.js";
 import type { PedidoComItens } from "./pedidos.js";
 
-// Aviso de novo pedido por Web Push, para os aparelhos do lojista que ativaram os avisos no painel
-// (app do painel instalado no celular ou navegador do computador). Roda junto com o ntfy, sem substituí-lo.
-// Como o ntfy, a mensagem não leva dados pessoais do cliente e uma falha nunca atrapalha o pedido.
+// Avisos por Web Push, para dois públicos com inscrições separadas:
+// - lojista: aviso de novo pedido nos aparelhos que ativaram no painel (roda junto com o ntfy);
+// - cliente: aviso de andamento do próprio pedido, no app instalado.
+// Nenhuma mensagem leva dados pessoais e uma falha de envio nunca atrapalha o pedido.
 
 const TEMPO_LIMITE_MS = 3000;
 /** Quanto tempo o serviço de push guarda o aviso se o aparelho estiver desligado ou sem internet. */
@@ -61,10 +64,42 @@ const statusDoErro = (err: unknown) =>
     ? err.statusCode
     : undefined;
 
+type InscricaoSalva = { endpoint: string; p256dh: string; auth: string };
+
 /**
- * Envia o aviso para todos os aparelhos inscritos. Aparelho que não existe mais (404/410: app desinstalado,
- * permissão retirada) é removido. Devolve quantos receberam; nunca lança erro.
+ * Envia o aviso para os aparelhos informados. Aparelho que não existe mais (404/410: app desinstalado,
+ * permissão retirada) é entregue a `remover`. Devolve quantos receberam.
  */
+async function enviarPara(
+  inscricoes: InscricaoSalva[],
+  aviso: AvisoPush,
+  vapid: ConfigVapid,
+  enviar: EnviarPush,
+  remover: (endpoint: string) => Promise<unknown>,
+) {
+  const payload = JSON.stringify(aviso);
+  const resultados = await Promise.all(
+    inscricoes.map(async ({ endpoint, p256dh, auth }) => {
+      try {
+        await enviar({ endpoint, keys: { p256dh, auth } }, payload, vapid);
+        return true;
+      } catch (err) {
+        const status = statusDoErro(err);
+        if (status === 404 || status === 410) await remover(endpoint);
+        else console.error(`Push recusado (${status ?? "sem resposta"}) ao avisar ${aviso.tag}.`);
+        return false;
+      }
+    }),
+  );
+  return resultados.filter(Boolean).length;
+}
+
+const registrarFalha = (err: unknown) => {
+  console.error("Não foi possível enviar os avisos por push:", err instanceof Error ? err.message : err);
+  return 0;
+};
+
+/** Envia o aviso para todos os aparelhos do lojista. Nunca lança erro. */
 export async function enviarPushParaTodos(
   aviso: AvisoPush,
   vapid: ConfigVapid,
@@ -72,25 +107,9 @@ export async function enviarPushParaTodos(
 ) {
   try {
     const inscricoes = await prisma.inscricaoPush.findMany();
-    const payload = JSON.stringify(aviso);
-
-    const resultados = await Promise.all(
-      inscricoes.map(async ({ endpoint, p256dh, auth }) => {
-        try {
-          await enviar({ endpoint, keys: { p256dh, auth } }, payload, vapid);
-          return true;
-        } catch (err) {
-          const status = statusDoErro(err);
-          if (status === 404 || status === 410) await removerInscricao(endpoint);
-          else console.error(`Push recusado (${status ?? "sem resposta"}) ao avisar ${aviso.tag}.`);
-          return false;
-        }
-      }),
-    );
-    return resultados.filter(Boolean).length;
+    return await enviarPara(inscricoes, aviso, vapid, enviar, removerInscricao);
   } catch (err) {
-    console.error("Não foi possível enviar os avisos por push:", err instanceof Error ? err.message : err);
-    return 0;
+    return registrarFalha(err);
   }
 }
 
@@ -99,4 +118,92 @@ export async function notificarNovoPedidoPush(pedido: PedidoComItens) {
   const vapid = configVapid();
   if (!vapid || env.NODE_ENV === "test") return 0;
   return enviarPushParaTodos(montarAvisoPush(pedido), vapid);
+}
+
+// ----- Avisos para o cliente -----
+
+/** Um pedido não precisa de mais aparelhos que isso; evita que a rota pública seja usada para encher o banco. */
+export const MAX_APARELHOS_POR_PEDIDO = 5;
+
+/** Liga o aparelho do cliente a um pedido (repetir só atualiza). Pedido finalizado não guarda nada. */
+export async function salvarInscricaoCliente(codigo: string, { endpoint, keys }: Inscricao) {
+  const pedido = await prisma.pedido.findUnique({ where: { codigo }, select: { id: true, status: true } });
+  if (!pedido) throw new NaoEncontradoError("Pedido não encontrado.");
+  if (pedido.status === StatusPedido.FINALIZADO) return;
+
+  const outros = await prisma.inscricaoPushCliente.count({ where: { pedidoId: pedido.id, endpoint: { not: endpoint } } });
+  if (outros >= MAX_APARELHOS_POR_PEDIDO) {
+    throw new RegraDeNegocioError("Este pedido já tem avisos ativados em muitos aparelhos.");
+  }
+
+  const dados = { p256dh: keys.p256dh, auth: keys.auth };
+  await prisma.inscricaoPushCliente.upsert({
+    where: { pedidoId_endpoint: { pedidoId: pedido.id, endpoint } },
+    create: { pedidoId: pedido.id, endpoint, ...dados },
+    update: dados,
+  });
+}
+
+/** Desliga o aparelho do cliente de todos os pedidos. */
+export async function removerInscricaoCliente(endpoint: string) {
+  await prisma.inscricaoPushCliente.deleteMany({ where: { endpoint } });
+}
+
+/** Pedido finalizado não gera mais avisos: as inscrições dele são apagadas. */
+export async function limparInscricoesDeFinalizados() {
+  await prisma.inscricaoPushCliente.deleteMany({ where: { pedido: { status: StatusPedido.FINALIZADO } } });
+}
+
+type PedidoDoAviso = Pick<PedidoComItens, "codigo" | "status">;
+
+const TEXTOS_STATUS: Partial<Record<StatusPedido, string>> = {
+  PAGAMENTO_APROVADO: "Pagamento aprovado.",
+  EM_PRODUCAO: "Seu pedido está sendo preparado.",
+  EM_ROTA_ENTREGA: "Seu pedido saiu para entrega.",
+  PRONTO_RETIRADA: "Seu pedido está pronto para retirada.",
+};
+
+const avisoCliente = (codigo: string, body: string, assunto: string): AvisoPush => ({
+  title: `Pedido ${codigo}`,
+  body,
+  url: `/pedido/${codigo}`,
+  // Um por assunto: um aviso novo não substitui o anterior sem tocar.
+  tag: `meu-pedido-${codigo}-${assunto}`,
+});
+
+/** Aviso da etapa atual do pedido; null = etapa que não avisa o cliente. */
+export function montarAvisoStatus({ codigo, status }: PedidoDoAviso): AvisoPush | null {
+  const texto = TEXTOS_STATUS[status];
+  return texto ? avisoCliente(codigo, texto, status) : null;
+}
+
+export function montarAvisoPrevisao(codigo: string, previsaoEm: Date): AvisoPush {
+  const hora = previsaoEm.toLocaleTimeString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return avisoCliente(codigo, `Previsão de ficar pronto: ${hora}.`, "previsao");
+}
+
+/** Envia o aviso para os aparelhos do cliente ligados a este pedido. Nunca lança erro. */
+export async function enviarPushDoPedido(
+  codigo: string,
+  aviso: AvisoPush,
+  vapid: ConfigVapid,
+  enviar: EnviarPush = enviarComWebPush,
+) {
+  try {
+    const inscricoes = await prisma.inscricaoPushCliente.findMany({ where: { pedido: { codigo } } });
+    return await enviarPara(inscricoes, aviso, vapid, enviar, removerInscricaoCliente);
+  } catch (err) {
+    return registrarFalha(err);
+  }
+}
+
+/** Sem aviso, sem chaves VAPID ou nos testes, não faz nada. */
+export async function notificarCliente(codigo: string, aviso: AvisoPush | null) {
+  const vapid = configVapid();
+  if (!aviso || !vapid || env.NODE_ENV === "test") return 0;
+  return enviarPushDoPedido(codigo, aviso, vapid);
 }

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { chaveParaBytes, estadoDoAmbiente, mensagemDeErro } from '@/lib/avisos-push'
+import {
+  CLIENTE_KEY,
+  PAINEL_KEY,
+  chaveParaBytes,
+  clienteUsaAvisos,
+  estadoDoAmbiente,
+  fixarUsoDoPainel,
+  marcarUso,
+  mensagemDeErro,
+  painelUsaAvisos,
+} from '@/lib/avisos-push'
 
 describe('estadoDoAmbiente', () => {
   it('no iPhone sem o painel instalado, pede para instalar', () => {
@@ -49,5 +59,45 @@ describe('mensagemDeErro', () => {
 
   it('erro desconhecido mostra a mensagem genérica', () => {
     expect(mensagemDeErro(erro('TypeError', 'algo quebrou'))).toBe('Não foi possível ativar os avisos neste aparelho. Tente de novo.')
+  })
+})
+
+describe('uso da inscrição pelo painel e pelo cliente', () => {
+  const memoria = () => {
+    const dados = new Map<string, string>()
+    return {
+      getItem: (k: string) => dados.get(k) ?? null,
+      setItem: (k: string, v: string) => void dados.set(k, v),
+      removeItem: (k: string) => void dados.delete(k),
+    }
+  }
+
+  it('inscrição sem marca é do painel', () => {
+    const storage = memoria()
+    expect(painelUsaAvisos(storage)).toBe(true)
+    expect(clienteUsaAvisos(storage)).toBe(false)
+  })
+
+  it('cliente que ativa num aparelho sem inscrição não vira painel', () => {
+    const storage = memoria()
+    fixarUsoDoPainel(false, storage)
+    marcarUso(CLIENTE_KEY, true, storage)
+    expect(painelUsaAvisos(storage)).toBe(false)
+    expect(clienteUsaAvisos(storage)).toBe(true)
+  })
+
+  it('cliente que ativa num aparelho do painel mantém os dois', () => {
+    const storage = memoria()
+    fixarUsoDoPainel(true, storage)
+    marcarUso(CLIENTE_KEY, true, storage)
+    expect(painelUsaAvisos(storage)).toBe(true)
+    expect(clienteUsaAvisos(storage)).toBe(true)
+  })
+
+  it('não sobrescreve a escolha que o painel já fez', () => {
+    const storage = memoria()
+    marcarUso(PAINEL_KEY, false, storage)
+    fixarUsoDoPainel(true, storage)
+    expect(painelUsaAvisos(storage)).toBe(false)
   })
 })
