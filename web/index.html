@@ -18,6 +18,15 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- No painel, troca o manifesto antes de o app carregar, para a instalação pegar o app certo
+         (mesma regra de src/lib/manifesto.ts). -->
+    <script>
+      if (/^\/admin(\/|$)/.test(location.pathname)) {
+        var manifesto = document.querySelector('link[rel="manifest"]')
+        if (manifesto) manifesto.setAttribute('href', '/manifest-admin.webmanifest')
+        document.querySelector('meta[name="apple-mobile-web-app-title"]').setAttribute('content', 'Painel')
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
