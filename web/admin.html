@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Peça mini salgados do Sabor de Mãe: escolha os sabores, entrega ou retirada e acompanhe o pedido." />
+    <!-- A cor muda com o tema (src/lib/barra-status.ts); este é o valor do tema claro padrão. -->
+    <meta name="theme-color" content="#f6f6f6" />
+
+    <!-- App instalado na tela inicial (iPhone/iPad e Android) -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Painel" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+
+    <!-- Cópia do index.html servida em /admin/* (vercel.json): o manifesto do painel e o nome do ícone já vêm
+         escritos no HTML, porque o Safari do iPhone não acompanha a troca feita por JavaScript.
+         O vite.config.ts troca o link do manifesto aqui no build. -->
+    <title>Painel Sabor de Mãe</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

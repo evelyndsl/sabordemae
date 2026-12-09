@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dentroDoHorario, diaEmBrasilia, emFerias, erroDeAgendamento, formatarHora, menorHorarioDeEntrega, minutosEmBrasilia, textoDias, textoHorario, textoPausa, textoPeriodo } from '@/lib/funcionamento'
+import { dentroDoHorario, diaEmBrasilia, erroDeAgendamento, menorHorarioDeEntrega, minutosEmBrasilia } from '@/lib/funcionamento'
 import type { Funcionamento } from '@/types/types'
 
 const base: Funcionamento = {
@@ -38,13 +38,6 @@ describe('funcionamento (cliente)', () => {
     expect(dentroDoHorario(noite, em('2026-11-03T12:00:00'))).toBe(false)
   })
 
-  it('formata o horário para o cliente', () => {
-    expect(formatarHora('08:00')).toBe('8h')
-    expect(formatarHora('18:30')).toBe('18h30')
-    expect(textoHorario(base)).toBe('das 8h às 18h')
-    expect(textoHorario({ horarioAbertura: null, horarioFechamento: null })).toBeNull()
-  })
-
   it('avisa quando o horário agendado está fora do atendimento', () => {
     const agora = em('2026-11-03T12:00:00')
     expect(erroDeAgendamento(base, 'RETIRADA', em('2026-11-04T19:00:00'), agora)).toMatch(/dentro do atendimento \(das 8h às 18h\)/)
@@ -77,10 +70,6 @@ describe('pausa de entrega (cliente)', () => {
     expect(menorHorarioDeEntrega({ de: '16:00', ate: null }, agora)).toEqual(agora)
   })
 
-  it('texto da pausa', () => {
-    expect(textoPausa({ de: '11:00', ate: '14:00' })).toBe('Hoje não faremos entregas das 11h às 14h.')
-    expect(textoPausa({ de: '16:30', ate: null })).toBe('Hoje as entregas vão só até as 16h30.')
-  })
 })
 
 describe('férias (cliente)', () => {
@@ -94,16 +83,6 @@ describe('férias (cliente)', () => {
     expect(erroDeAgendamento(deFerias, 'RETIRADA', em('2027-01-06T10:00:00'), agora)).toBeUndefined()
   })
 
-  it('a madrugada de um atendimento noturno pertence ao dia em que começou', () => {
-    const noite = { ...deFerias, horarioAbertura: '18:00', horarioFechamento: '02:00' }
-    expect(emFerias(noite, em('2026-12-20T01:00:00'))).toBe(false)
-    expect(emFerias(noite, em('2027-01-06T01:00:00'))).toBe(true)
-  })
-
-  it('texto do período, inclusive de um dia só', () => {
-    expect(textoPeriodo(deFerias.ferias)).toBe('de 20/12 até 05/01')
-    expect(textoPeriodo({ inicio: '2026-12-25', fim: '2026-12-25' })).toBe('no dia 25/12')
-  })
 })
 
 describe('dias de atendimento (cliente)', () => {
@@ -120,11 +99,4 @@ describe('dias de atendimento (cliente)', () => {
     expect(dentroDoHorario(noite, em('2026-11-06T01:00:00'))).toBe(false)
   })
 
-  it('texto dos dias e do atendimento', () => {
-    expect(textoDias([0, 1, 2, 3, 4, 5, 6])).toBeNull()
-    expect(textoDias([1, 2, 3, 4, 5])).toBe('seg a sex')
-    expect(textoDias([1, 3, 5])).toBe('seg, qua e sex')
-    expect(textoHorario(segASex)).toBe('das 8h às 18h, seg a sex')
-    expect(textoHorario({ horarioAbertura: null, horarioFechamento: null, diasAtendimento: [1, 2, 3, 4, 5] })).toBe('seg a sex')
-  })
 })

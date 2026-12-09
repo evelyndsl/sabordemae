@@ -31,7 +31,7 @@ export const CHAVES_ADMIN: ChaveTema[] = [...CHAVES_PUBLICO, 'barraLateral']
 // Cores do tema padrão (as mesmas de styles/index.css).
 export const PADRAO: Record<Modo, Paleta> = {
   claro: {
-    fundo: '#fff8f0',
+    fundo: '#f6f6f6',
     texto: '#060606',
     cartao: '#ffffff',
     primaria: '#060606',

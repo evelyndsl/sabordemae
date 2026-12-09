@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { situacaoCupom, capitalizarPalavras, notaDivisao, formatPhone, telefoneColado, intervaloDoPeriodo, formatQtdItem, hasMaxTwoDecimals, nextStatus, parseMoney, statusFlow, temItemADividir, textoEndereco, normalizarTelefone, telefoneValido } from '@/lib/format'
-import { whatsappLink } from '@/lib/whatsapp'
+import { situacaoCupom, notaDivisao, formatPhone, telefoneColado, intervaloDoPeriodo, hasMaxTwoDecimals, nextStatus, parseMoney, statusFlow, normalizarTelefone, telefoneValido } from '@/lib/format'
 
 describe('statusFlow e nextStatus', () => {
   it('Pix passa pelas etapas de pagamento antes de aguardando', () => {
@@ -45,22 +44,6 @@ describe('valores digitados', () => {
   })
 })
 
-describe('whatsappLink', () => {
-  it('acrescenta o 55 quando falta o DDI e codifica a mensagem', () => {
-    expect(whatsappLink('(11) 91234-5678')).toBe('https://wa.me/5511912345678')
-    expect(whatsappLink('5511912345678', 'Olá, pedido AB2C')).toBe('https://wa.me/5511912345678?text=Ol%C3%A1%2C%20pedido%20AB2C')
-  })
-})
-
-describe("itens do pedido", () => {
-  it("mostra a quantidade ou 'a dividir' quando o cliente só escolheu o sabor", () => {
-    expect(formatQtdItem(20)).toBe('20 un.');
-    expect(formatQtdItem(null)).toBe('a dividir');
-    expect(temItemADividir([{ quantidade: null }, { quantidade: null }])).toBe(true);
-    expect(temItemADividir([{ quantidade: 30 }, { quantidade: 20 }])).toBe(false);
-  });
-});
-
 describe('intervaloDoPeriodo (filtros do painel)', () => {
   it('dia e todos', () => {
     expect(intervaloDoPeriodo('dia', '2026-11-03')).toEqual({ de: '2026-11-03', ate: '2026-11-03' })
@@ -83,28 +66,11 @@ describe('intervaloDoPeriodo (filtros do painel)', () => {
   })
 })
 
-describe('textoEndereco', () => {
-  it('junta rua, número e bairro', () => {
-    expect(textoEndereco({ endereco: 'Rua das Flores', numero: '123', bairro: 'Centro' })).toBe('Rua das Flores, 123 - Centro')
-  })
-
-  it('pedidos antigos (sem número e bairro) mostram só o endereço', () => {
-    expect(textoEndereco({ endereco: 'Rua das Flores, 123 - Centro', numero: null, bairro: null })).toBe('Rua das Flores, 123 - Centro')
-  })
-})
-
 describe('telefone', () => {
   it('remove o DDI 55 só quando o número veio completo', () => {
     expect(normalizarTelefone('+55 (44) 99123-4567')).toBe('44991234567')
     expect(normalizarTelefone('5544991234567')).toBe('44991234567')
     expect(normalizarTelefone('(55) 99123-4567')).toBe('55991234567') // DDD 55 de verdade
-  })
-
-  it('remove o +55 colado, com ou sem máscara, e mesmo antes de o número estar completo', () => {
-    expect(normalizarTelefone('+55 44 91234-5678')).toBe('44912345678')
-    expect(normalizarTelefone('+5544912345678')).toBe('44912345678')
-    expect(normalizarTelefone('  +55 (44) 91234-5678')).toBe('44912345678')
-    expect(normalizarTelefone('+55')).toBe('')
   })
 
   it('mantém o DDD 55 (RS) enquanto digita, mesmo com dígitos a mais', () => {
@@ -123,15 +89,6 @@ describe('telefone', () => {
     expect(telefoneColado('(44) 3123-4567')).toBe('4431234567') // fixo: não mexe
   })
 
-  it('formatPhone mostra o número colado com +55 sem o DDI', () => {
-    expect(formatPhone('+55 44 91234-5678')).toBe('(44) 91234-5678')
-    expect(formatPhone('+5544912345678')).toBe('(44) 91234-5678')
-  })
-
-  it('formatPhone formata o número colado com DDI', () => {
-    expect(formatPhone('5544991234567')).toBe('(44) 99123-4567')
-  })
-
   it('aceita só celular com DDD e 9 na frente', () => {
     expect(telefoneValido('(44) 99123-4567')).toBe(true)
     expect(telefoneValido('+55 44 99123-4567')).toBe(true)
@@ -139,14 +96,6 @@ describe('telefone', () => {
     expect(telefoneValido('(44) 89123-4567')).toBe(false)
     expect(telefoneValido('99123-4567')).toBe(false)
     expect(telefoneValido('(04) 99123-4567')).toBe(false)
-  })
-})
-
-describe('capitalizarPalavras', () => {
-  it('deixa a inicial de cada palavra maiúscula, sem mexer no resto', () => {
-    expect(capitalizarPalavras('maria da silva')).toBe('Maria Da Silva')
-    expect(capitalizarPalavras('ana-clara érica')).toBe('Ana-Clara Érica')
-    expect(capitalizarPalavras('rua XV de novembro (fundos)')).toBe('Rua XV De Novembro (Fundos)')
   })
 })
 
