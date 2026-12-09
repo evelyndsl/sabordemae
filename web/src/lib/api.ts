@@ -162,6 +162,12 @@ export const api = {
   atualizarCupom: (id: number, body: AtualizarCupomBody) =>
     request<CupomAdmin>(`/cupons/${id}`, { method: 'PATCH', auth: true, body }),
   excluirCupom: (id: number) => request<void>(`/cupons/${id}`, { method: 'DELETE', auth: true }),
+  // Avisos de novo pedido neste aparelho (Web Push)
+  chavePush: () => request<{ chavePublica: string | null }>('/admin/push/chave', { auth: true }),
+  ativarPush: (inscricao: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
+    request<void>('/admin/push/inscricao', { method: 'POST', auth: true, body: inscricao }),
+  cancelarPush: (endpoint: string) =>
+    request<void>('/admin/push/cancelar', { method: 'POST', auth: true, body: { endpoint } }),
   bebidasAdmin: () => request<BebidasAdmin>('/admin/bebidas', { auth: true }),
   salvarVendaBebidas: (ativa: boolean) =>
     request<{ vendaAtiva: boolean }>('/bebidas/venda', { method: 'PUT', auth: true, body: { ativa } }),

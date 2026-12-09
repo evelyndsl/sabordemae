@@ -45,6 +45,7 @@ O WhatsApp do estabelecimento, a chave Pix, o favorecido e o banco **não** são
 | `npm run preview` | Serve o build localmente para conferir. |
 | `npm run lint` | Oxlint. |
 | `npm test` / `npm run test:watch` | Testes (Vitest) das regras do front. |
+| `npm run pwa:icons` | Gera os ícones do app (Android, iPhone e favicon) a partir de `public/favicon.svg`. |
 
 ## Rotas
 
@@ -106,3 +107,16 @@ O projeto usa `components.json` (estilo `base-nova`, CSS em `src/styles/index.cs
 ```bash
 npx shadcn@latest add <componente>
 ```
+
+## App instalável (PWA)
+
+O site pode ser instalado na tela inicial do Android e do iPhone e abre como aplicativo, sem a barra do navegador.
+
+- **Configuração:** `vite-plugin-pwa` em `vite.config.ts` (manifesto e service worker) e `pwa-assets.config.ts` (ícones). Os ícones ficam em `public/`; depois de trocar o `favicon.svg`, rode `npm run pwa:icons`.
+- **Cache:** só o "esqueleto" do app (HTML, JS, CSS, fontes e ícones) fica salvo no aparelho, então ele abre rápido. A API não passa pelo cache: cardápio, preços, pedidos e status vêm sempre ao vivo.
+- **Atualizações:** a cada deploy o app se atualiza sozinho na próxima abertura (`registerType: 'autoUpdate'`). O `vercel.json` impede o cache do `sw.js` e do manifesto.
+- **Convite para instalar** (`src/components/instalar-app.tsx`): no Android abre a instalação nativa; no iPhone (Safari) explica o caminho **Compartilhar → Adicionar à Tela de Início**. Não aparece no painel, espera o aviso de cookies e some por 14 dias ao ser dispensado.
+- **Dois apps:** o do cliente (abre em `/pedido`) e o do painel, "Painel Sabor de Mãe" (abre em `/admin`, manifesto em `public/manifest-admin.webmanifest`). O manifesto do painel só é oferecido nas páginas `/admin` (`src/lib/manifesto.ts`), então o app do cliente não tem botão nem atalho para ele. Para instalar o painel: abra `/admin/login` no celular e use **Instalar app** (Chrome, no menu ⋮) ou **Compartilhar → Adicionar à Tela de Início** (Safari). No iPhone, o app instalado não compartilha o login com o Safari: entre uma vez dentro dele.
+- **Aviso de novo pedido** (Web Push): o service worker é próprio (`src/sw.ts`, estratégia `injectManifest`, com `tsconfig.sw.json` para os tipos de WebWorker) e mostra a notificação mesmo com o painel fechado. O lojista ativa em **Configurações → Avisos de novo pedido neste aparelho** (`src/components/avisos-aparelho.tsx`), uma vez em cada aparelho. No iPhone só funciona com o painel instalado na tela de início (iOS 16.4+). Sair do painel desativa os avisos naquele aparelho. A API precisa das chaves VAPID (veja o README da API).
+- **Cor da barra de status:** acompanha o tema claro/escuro e as cores da marca (`src/lib/barra-status.ts`).
+- **Testar:** o service worker só roda no build (`npm run build && npm run preview`). No Chrome, DevTools → Application mostra o manifesto e o service worker. Em produção precisa de HTTPS (a Vercel já fornece).
