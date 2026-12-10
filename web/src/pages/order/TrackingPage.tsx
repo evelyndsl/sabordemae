@@ -32,6 +32,7 @@ import {
   textoEndereco,
   textoTroco,
 } from "@/lib/format";
+import { mensagemAcompanharPedido } from "@/lib/mensagem-pedido";
 import { textoPrazoPix } from "@/lib/prazo-pix";
 import { whatsappLink } from "@/lib/whatsapp";
 import type { Pedido, Pix } from "@/types/types";
@@ -182,10 +183,30 @@ export default function TrackingPage() {
               >
                 <CheckCircle2 className="mt-0.5 size-5 shrink-0" />
                 <p>
-                  <b>Pedido recebido!</b> Guarde o código abaixo para
-                  acompanhar. Esta página atualiza sozinha.
+                  <b>Pedido recebido!</b> Guarde o código abaixo ou clique no botão <strong>Acompanhar pelo WhatsApp</strong> para receber o link e acompanhar o pedido. Esta página atualiza sozinha.
                 </p>
               </div>
+            )}
+
+            {extras.data?.pix.whatsapp && (
+              <a
+                href={whatsappLink(
+                  extras.data.pix.whatsapp,
+                  mensagemAcompanharPedido(
+                    p,
+                    funcionamento.data?.enderecoRetirada,
+                  ),
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonVariants({
+                  variant: "outline",
+                  size: "lg",
+                  className: "h-11 w-full text-base",
+                })}
+              >
+                <MessageCircle /> Acompanhar pelo WhatsApp
+              </a>
             )}
 
             <section className="section">

@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Clock, Info, MapPinCheck, Search, Store } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Clock, History, Info, MapPinCheck, Search, Store } from "lucide-react";
 import { AvisoEntrega } from "@/components/aviso-entrega";
 import { FaixaFerias } from "@/components/faixa-ferias";
 import { ErrorState, LoadingState } from "@/components/state-views";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -20,6 +20,7 @@ import { useFetch } from "@/hooks/use-fetch";
 import { ApiError, api } from "@/lib/api";
 import { apagarDados, carregarDados, salvarDados } from "@/lib/dados-cliente";
 import { useConsentimento } from "@/lib/consentimento";
+import { carregarUltimoPedido, salvarUltimoPedido } from "@/lib/ultimo-pedido";
 import {
   menorHorarioDeEntrega,
   textoHorario,
@@ -55,6 +56,9 @@ import type {
 function TrackOrder() {
   const navigate = useNavigate();
   const [codigo, setCodigo] = useState("");
+  // useConsentimento faz o botão sumir na hora se o cliente recusar no aviso de cookies.
+  const consentimento = useConsentimento();
+  const ultimo = consentimento === "aceito" ? carregarUltimoPedido() : null;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -63,23 +67,36 @@ function TrackOrder() {
   }
 
   return (
-    <form onSubmit={submit} className="hero__track">
-      <Input
-        value={codigo}
-        onChange={(e) => setCodigo(e.target.value)}
-        maxLength={8}
-        placeholder="Código do pedido"
-        aria-label="Código do pedido"
-        className="bg-background uppercase"
-      />
-      <Button
-        type="submit"
-        variant="outline"
-        disabled={codigo.trim().length !== 8}
-      >
-        <Search /> Acompanhar
-      </Button>
-    </form>
+    <>
+      <form onSubmit={submit} className="hero__track">
+        <Input
+          value={codigo}
+          onChange={(e) => setCodigo(e.target.value)}
+          maxLength={8}
+          placeholder="Código do pedido"
+          aria-label="Código do pedido"
+          className="bg-background uppercase"
+        />
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={codigo.trim().length !== 8}
+        >
+          <Search /> Acompanhar
+        </Button>
+      </form>
+      {ultimo && (
+        <Link
+          to={`/pedido/${ultimo}`}
+          className={buttonVariants({
+            variant: "outline",
+            className: "mt-2 w-full",
+          })}
+        >
+          <History /> Meu último pedido ({ultimo})
+        </Link>
+      )}
+    </>
   );
 }
 
@@ -318,6 +335,7 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
       } else if (!lembrar) {
         apagarDados();
       }
+      if (lembrar) salvarUltimoPedido(pedido.codigo);
       navigate(`/pedido/${pedido.codigo}`, { state: { novo: true } });
     } catch (err) {
       if (err instanceof ApiError && err.erros.length) {
