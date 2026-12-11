@@ -67,10 +67,10 @@ export function mensagemAcompanharPedido(
   ].join(" - ");
 
   const bloco3 = [
+    local,
     ...(p.horarioAgendado
       ? [`Agendado para: ${formatDateTime(p.horarioAgendado)}`]
       : []),
-    local,
     ...(parseFloat(p.taxaEntrega) > 0
       ? [`Taxa de entrega: ${reais(p.taxaEntrega)}`]
       : []),
