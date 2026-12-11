@@ -4,6 +4,7 @@ import { PolicyLayout } from "@/components/policy-layout";
 import { Button } from "@/components/ui/button";
 import { salvarConsentimento, useConsentimento } from "@/lib/consentimento";
 import { apagarDados, carregarDados } from "@/lib/dados-cliente";
+import { apagarUltimoPedido, carregarUltimoPedido } from "@/lib/ultimo-pedido";
 
 const ITENS = [
   {
@@ -30,12 +31,18 @@ const ITENS = [
     tipo: "Preferências (precisa do seu consentimento)",
     prazo: "Até você apagar ou recusar",
   },
+  {
+    chave: "saborDeMae:ultimoPedido",
+    para: "Guardar o código do seu último pedido para o botão “Meu último pedido”.",
+    tipo: "Preferências (precisa do seu consentimento)",
+    prazo: "Até você apagar ou recusar",
+  },
 ];
 
 export default function CookiesPage() {
   const consentimento = useConsentimento();
   const [apagado, setApagado] = useState(false);
-  const temDados = !apagado && carregarDados() !== null;
+  const temDados = !apagado && (carregarDados() !== null || carregarUltimoPedido() !== null);
 
   return (
     <PolicyLayout titulo="Política de cookies">
@@ -86,7 +93,7 @@ export default function CookiesPage() {
       <p>
         Se você aceitar, guardamos <b>neste aparelho</b> o nome, o telefone e o
         endereço (rua, número, bairro e ponto de referência) do seu último
-        pedido de entrega, para preencher o formulário da próxima vez. Não
+        pedido de entrega, para preencher o formulário da próxima vez, e o código do seu último pedido, para o botão “Meu último pedido”. Não
         guardamos forma de pagamento, troco nem observações. Não é preciso criar
         conta, e esses dados ficam só neste navegador: quem usar outro aparelho
         ou navegador não terá o preenchimento.
@@ -122,6 +129,7 @@ export default function CookiesPage() {
           disabled={consentimento === "recusado"}
           onClick={() => {
             apagarDados();
+            apagarUltimoPedido();
             setApagado(true);
             salvarConsentimento("recusado");
           }}
@@ -133,6 +141,7 @@ export default function CookiesPage() {
           disabled={!temDados}
           onClick={() => {
             apagarDados();
+            apagarUltimoPedido();
             setApagado(true);
           }}
         >
