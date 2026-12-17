@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -135,7 +135,15 @@ export default function TrackingPage() {
   const recemCriado =
     (location.state as { novo?: boolean } | null)?.novo === true;
 
-  const pedido = useFetch(() => api.buscarPedido(codigo), [codigo], 20_000);
+  // Pedido finalizado não muda mais: para de consultar (a aba esquecida aberta segurava o banco acordado).
+  const finalizadoRef = useRef(false);
+  const pedido = useFetch(() => api.buscarPedido(codigo), [codigo], {
+    intervalMs: 20_000,
+    ativo: () => !finalizadoRef.current,
+  });
+  useEffect(() => {
+    finalizadoRef.current = pedido.data?.status === "FINALIZADO";
+  }, [pedido.data]);
   // Pedidos feitos antes de o endereço ser cadastrado não o guardam: usa o endereço atual do estabelecimento.
   const funcionamento = useFetch(api.funcionamento, []);
   const extras = useFetch(
