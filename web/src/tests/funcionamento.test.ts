@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dentroDoHorario, diaEmBrasilia, erroDeAgendamento, menorHorarioDeEntrega, minutosEmBrasilia } from '@/lib/funcionamento'
+import { dentroDoHorario, diaEmBrasilia, janelaDeNovosPedidos, erroDeAgendamento, menorHorarioDeEntrega, minutosEmBrasilia } from '@/lib/funcionamento'
 import type { Funcionamento } from '@/types/types'
 
 const base: Funcionamento = {
@@ -99,4 +99,34 @@ describe('dias de atendimento (cliente)', () => {
     expect(dentroDoHorario(noite, em('2026-11-06T01:00:00'))).toBe(false)
   })
 
+})
+
+describe('janela de novos pedidos (painel admin)', () => {
+  const loja = { ...base, horarioAbertura: '08:00', horarioFechamento: '21:30' }
+
+  it('consulta de 15 min antes de abrir até 75 min depois de fechar', () => {
+    expect(janelaDeNovosPedidos(loja, em('2026-11-03T07:44:00'))).toBe(false)
+    expect(janelaDeNovosPedidos(loja, em('2026-11-03T07:45:00'))).toBe(true)
+    expect(janelaDeNovosPedidos(loja, em('2026-11-03T22:44:00'))).toBe(true)
+    expect(janelaDeNovosPedidos(loja, em('2026-11-03T22:45:00'))).toBe(false)
+    expect(janelaDeNovosPedidos(loja, em('2026-11-04T03:00:00'))).toBe(false)
+  })
+
+  it('não consulta nas férias nem em dia sem atendimento', () => {
+    const ferias = { ...loja, ferias: { inicio: '2026-12-17', fim: '2026-12-28' } }
+    expect(janelaDeNovosPedidos(ferias, em('2026-12-20T12:00:00'))).toBe(false)
+    expect(janelaDeNovosPedidos(ferias, em('2026-12-29T12:00:00'))).toBe(true)
+    // 2026-11-08 é domingo
+    expect(janelaDeNovosPedidos({ ...loja, diasAtendimento: [1, 2, 3, 4, 5, 6] }, em('2026-11-08T12:00:00'))).toBe(false)
+  })
+
+  it('a folga pode passar da meia-noite e conta para o dia que abriu', () => {
+    const noite = { ...base, horarioAbertura: '18:00', horarioFechamento: '23:30', diasAtendimento: [2] } // só terça
+    expect(janelaDeNovosPedidos(noite, em('2026-11-04T00:30:00'))).toBe(true) // madrugada de quarta = turno de terça
+    expect(janelaDeNovosPedidos(noite, em('2026-11-04T00:50:00'))).toBe(false)
+  })
+
+  it('sem horário definido segue só os dias', () => {
+    expect(janelaDeNovosPedidos({ ...base, horarioAbertura: null, horarioFechamento: null }, em('2026-11-04T03:00:00'))).toBe(true)
+  })
 })

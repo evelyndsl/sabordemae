@@ -6,6 +6,7 @@ import {
   unlockAudio,
 } from "@/lib/alert-sound";
 import { api } from "@/lib/api";
+import { janelaDeNovosPedidos } from "@/lib/funcionamento";
 import { encontrarNovos } from "@/lib/novos-pedidos";
 import type { PedidoAdmin } from "@/types/types";
 
@@ -26,6 +27,10 @@ function readSoundPref() {
 /**
  * Consulta os pedidos a cada 20 s e, quando aparece um código novo, toca o som e guarda o aviso.
  * A primeira consulta só "memoriza" os pedidos que já existem (não toca nada).
+ *
+ * Continua consultando com a aba oculta (o aviso precisa tocar mesmo com o painel em segundo plano),
+ * mas só dentro da janela de atendimento e fora das férias: com o painel esquecido aberto à noite,
+ * as consultas seguravam o banco acordado até o login expirar (12 h).
  */
 export function useNewOrderAlerts() {
   const [soundOn, setSoundOn] = useState(readSoundPref);
@@ -36,7 +41,21 @@ export function useNewOrderAlerts() {
   const soundOnRef = useRef(soundOn);
   soundOnRef.current = soundOn;
 
-  const pedidos = useFetch(() => api.pedidosAdmin(), [], POLL_MS);
+  // Lido uma vez ao abrir o painel (cada consulta acorda o banco). Se falhar, consulta sempre.
+  const funcionamento = useFetch(api.funcionamento, []);
+  const funcionamentoRef = useRef(funcionamento.data);
+  useEffect(() => {
+    funcionamentoRef.current = funcionamento.data;
+  }, [funcionamento.data]);
+
+  const pedidos = useFetch(() => api.pedidosAdmin(), [], {
+    intervalMs: POLL_MS,
+    emSegundoPlano: true,
+    ativo: (agora) => {
+      const f = funcionamentoRef.current;
+      return !f || janelaDeNovosPedidos(f, agora);
+    },
+  });
 
   const clearTimer = useCallback((codigo: string) => {
     const t = timers.current.get(codigo);

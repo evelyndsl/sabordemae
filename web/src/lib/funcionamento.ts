@@ -144,3 +144,26 @@ export function erroDeAgendamento(f: Funcionamento, tipo: TipoEntrega | null, ho
   }
   return undefined
 }
+
+const deslocar = (hhmm: string, minutos: number) => {
+  const total = (((paraMinutos(hhmm) + minutos) % 1440) + 1440) % 1440
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+}
+
+/**
+ * Janela em que o painel procura pedidos novos: do atendimento com folga antes da abertura e depois do
+ * fechamento (pedidos agendados chegam um pouco depois de fechar), nunca nas férias. Fora dela o painel
+ * não consulta a API, para o banco poder suspender. Os pedidos que chegarem fora da janela aparecem
+ * (com som) assim que ela abrir.
+ */
+export function janelaDeNovosPedidos(f: Funcionamento, data: Date, antesMin = 15, depoisMin = 75) {
+  if (emFerias(f, data)) return false
+  const { horarioAbertura: abre, horarioFechamento: fecha } = f
+  if (!abre || !fecha) return dentroDoHorario(f, data)
+  const duracao = (paraMinutos(fecha) - paraMinutos(abre) + 1440) % 1440
+  if (duracao + antesMin + depoisMin >= 1440) return dentroDoHorario({ diasAtendimento: f.diasAtendimento, horarioAbertura: null, horarioFechamento: null }, data)
+  return dentroDoHorario(
+    { diasAtendimento: f.diasAtendimento, horarioAbertura: deslocar(abre, -antesMin), horarioFechamento: deslocar(fecha, depoisMin) },
+    data,
+  )
+}
