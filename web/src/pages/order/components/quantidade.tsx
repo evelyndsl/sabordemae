@@ -1,6 +1,7 @@
 import { Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { formatarDiaMes } from "@/lib/funcionamento";
 import type { Valores } from "@/types/types";
 
 const QUICK_QUANTITIES = [10, 20, 30, 50, 100, 200];
@@ -25,6 +26,8 @@ const Quantidade = ({
   qtdOk,
   erro,
 }: QuantidadeProps) => {
+  const reajuste = valores.programados?.[0];
+
   function bump(delta: number) {
     // Campo vazio ou inválido: os botões começam pela quantidade mínima.
     if (!qtdOk) return setQtdText(String(valores.quantidadeMinima));
@@ -47,6 +50,13 @@ const Quantidade = ({
         Mini salgados em múltiplos de {valores.passo}. Quanto maior o pedido,
         menor o preço por unidade.
       </p>
+      {reajuste && (
+        <p className="alert alert--info mb-3">
+          <strong>Reajuste de valores:</strong> para pedidos a partir de{" "}
+          {formatarDiaMes(reajuste.aPartirDe)}, incluindo pedidos agendados a partir dessa data,
+          o valor novo será mostrado no resumo do pedido assim que você escolher a data.
+        </p>
+      )}
       <div className="qty">
         <Button
           type="button"
