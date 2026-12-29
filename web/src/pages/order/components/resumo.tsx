@@ -12,6 +12,8 @@ import type {
 
 interface ResumoProps {
   tempo: TempoPreparo;
+  /** Aviso de reajuste programado (null = não há). */
+  avisoPreco: string | null;
   tipo: TipoEntrega | null;
   qtd: number;
   qtdOk: boolean;
@@ -34,6 +36,7 @@ interface ResumoProps {
 
 const Resumo = ({
   tempo,
+  avisoPreco,
   tipo,
   qtd,
   qtdOk,
@@ -103,6 +106,7 @@ const Resumo = ({
           <dd>{preco ? formatPrice(preco.total) : "—"}</dd>
         </div>
       </dl>
+      {avisoPreco && <p className="summary__note">{avisoPreco}</p>}
       <CampoCupom cupom={cupom} setCupom={setCupom} telefone={telefone} />
       {tipo === "ENTREGA" && qtdOk && faltaParaGratis > 0 && (
         <p className="summary__note">

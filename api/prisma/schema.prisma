@@ -99,6 +99,17 @@ model FaixaPreco {
   valor      Decimal @db.Decimal(10, 2)
 }
 
+// Tabela de preços programada: vale para pedidos cujo dia (agendado ou hoje) seja `aPartirDe` ou depois.
+// Quando o dia chega, é copiada para FaixaPreco/Configuracao e apagada daqui.
+model ReajustePreco {
+  id                     Int     @id @default(autoincrement())
+  // AAAA-MM-DD, Brasília.
+  aPartirDe              String  @unique @db.VarChar(10)
+  // [{ quantidade, valor }] com as faixas de 10 a 100.
+  faixas                 Json
+  valorUnidadeAcimaDe100 Decimal @db.Decimal(10, 2)
+}
+
 // Linha única (id = 1) com os parâmetros ajustáveis pelo admin.
 model Configuracao {
   id                              Int          @id @default(1)

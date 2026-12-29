@@ -1,5 +1,5 @@
 import type { TipoChavePix } from "../generated/prisma/enums.js";
-import { ConflitoError, NaoEncontradoError, codigoErroPrisma } from "../lib/errors.js";
+import { ConflitoError, NaoEncontradoError, RegraDeNegocioError, codigoErroPrisma } from "../lib/errors.js";
 import { PIX_CHAVE_PADRAO, chaveParaCopiar } from "../lib/pix.js";
 import { prisma } from "../lib/prisma.js";
 import {
@@ -8,6 +8,7 @@ import {
   QUANTIDADE_MAXIMA,
   QUANTIDADE_MINIMA,
 } from "./preco.js";
+import { diaEmBrasilia } from "./prazoPix.js";
 
 const emReais = (centavos: number) => (centavos / 100).toFixed(2);
 const paraDecimal = (reais: number) => emReais(Math.round(reais * 100));
@@ -33,10 +34,54 @@ export function listarTodosSabores() {
   });
 }
 
+type Tabela = { faixas: { quantidade: number; valor: string }[]; valorUnidadeAcimaDe100: string };
+
+const paraTabela = (r: { faixas: unknown; valorUnidadeAcimaDe100: { toFixed(c: number): string } }): Tabela => ({
+  faixas: r.faixas as Tabela["faixas"],
+  valorUnidadeAcimaDe100: r.valorUnidadeAcimaDe100.toFixed(2),
+});
+
+const gravarTabelaAtual = (tabela: Tabela) => [
+  ...tabela.faixas.map((f) =>
+    prisma.faixaPreco.update({ where: { quantidade: f.quantidade }, data: { valor: f.valor } }),
+  ),
+  prisma.configuracao.update({
+    where: { id: 1 },
+    data: { valorUnidadeAcimaDe100: tabela.valorUnidadeAcimaDe100 },
+  }),
+];
+
+// Reajuste cujo dia chegou vira a tabela atual. Como nos status automáticos, é aplicado na leitura
+// (na Vercel não há processo em segundo plano). Chamar antes de ler ou alterar os preços.
+export async function aplicarReajustesVencidos() {
+  const vencidos = await prisma.reajustePreco.findMany({
+    where: { aPartirDe: { lte: diaEmBrasilia(new Date()) } },
+    orderBy: { aPartirDe: "asc" },
+  });
+  const ultimo = vencidos.at(-1);
+  if (!ultimo) return;
+
+  await prisma.$transaction([
+    ...gravarTabelaAtual(paraTabela(ultimo)),
+    prisma.reajustePreco.deleteMany({ where: { id: { in: vencidos.map((r) => r.id) } } }),
+  ]);
+}
+
+/** Reajuste que vale no dia informado (AAAA-MM-DD); null quando vale a tabela atual. */
+export async function obterReajusteDoDia(dia: string) {
+  const reajuste = await prisma.reajustePreco.findFirst({
+    where: { aPartirDe: { lte: dia } },
+    orderBy: { aPartirDe: "desc" },
+  });
+  return reajuste && paraTabela(reajuste);
+}
+
 export async function obterValores() {
-  const [faixas, config] = await Promise.all([
+  await aplicarReajustesVencidos();
+  const [faixas, config, programados] = await Promise.all([
     prisma.faixaPreco.findMany({ orderBy: { quantidade: "asc" } }),
     obterConfiguracao(),
+    prisma.reajustePreco.findMany({ orderBy: { aPartirDe: "asc" } }),
   ]);
 
   return {
@@ -48,6 +93,10 @@ export async function obterValores() {
     quantidadeMinima: QUANTIDADE_MINIMA,
     quantidadeMaxima: QUANTIDADE_MAXIMA,
     passo: PASSO_QUANTIDADE,
+    programados: programados.map((r) => {
+      const tabela = paraTabela(r);
+      return { aPartirDe: r.aPartirDe, faixas: tabela.faixas, valorPorUnidade: tabela.valorUnidadeAcimaDe100 };
+    }),
   };
 }
 
@@ -133,22 +182,38 @@ export async function atualizarPix(dados: {
   return obterPix();
 }
 
-export async function atualizarValores(dados: {
-  faixas: { quantidade: number; valor: number }[];
-  valorUnidadeAcimaDe100: number;
-}) {
-  await prisma.$transaction([
-    ...dados.faixas.map((f) =>
-      prisma.faixaPreco.update({
-        where: { quantidade: f.quantidade },
-        data: { valor: paraDecimal(f.valor) },
-      }),
-    ),
-    prisma.configuracao.update({
-      where: { id: 1 },
-      data: { valorUnidadeAcimaDe100: paraDecimal(dados.valorUnidadeAcimaDe100) },
-    }),
-  ]);
+type DadosTabela = { faixas: { quantidade: number; valor: number }[]; valorUnidadeAcimaDe100: number };
+
+const emDecimais = (dados: DadosTabela): Tabela => ({
+  faixas: dados.faixas.map((f) => ({ quantidade: f.quantidade, valor: paraDecimal(f.valor) })),
+  valorUnidadeAcimaDe100: paraDecimal(dados.valorUnidadeAcimaDe100),
+});
+
+export async function atualizarValores(dados: DadosTabela) {
+  // Senão um reajuste vencido ainda não aplicado sobrescreveria esta edição depois.
+  await aplicarReajustesVencidos();
+  await prisma.$transaction(gravarTabelaAtual(emDecimais(dados)));
+  return obterValores();
+}
+
+/** Cria o reajuste da data, ou substitui o que já existir nela. */
+export async function programarValores({ aPartirDe, ...dados }: DadosTabela & { aPartirDe: string }) {
+  if (aPartirDe <= diaEmBrasilia(new Date())) {
+    throw new RegraDeNegocioError("A data do reajuste deve ser a partir de amanhã.");
+  }
+  const tabela = emDecimais(dados);
+  await prisma.reajustePreco.upsert({
+    where: { aPartirDe },
+    create: { aPartirDe, ...tabela },
+    update: tabela,
+  });
+  return obterValores();
+}
+
+export async function cancelarReajuste(aPartirDe: string) {
+  await aplicarReajustesVencidos();
+  const { count } = await prisma.reajustePreco.deleteMany({ where: { aPartirDe } });
+  if (!count) throw new NaoEncontradoError("Não há reajuste programado para essa data.");
   return obterValores();
 }
 
