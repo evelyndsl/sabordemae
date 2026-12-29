@@ -3,10 +3,11 @@ import { gerarCodigoPedido } from "../lib/codigo.js";
 import { NaoEncontradoError, RegraDeNegocioError, codigoErroPrisma } from "../lib/errors.js";
 import { prisma } from "../lib/prisma.js";
 import type { CriarPedidoInput } from "../schemas/pedido.js";
+import { aplicarReajustesVencidos, obterReajusteDoDia } from "./catalogo.js";
 import { calcularDesconto, chaveDeUso, validarCupom } from "./cupons.js";
 import { validarPedidoNoFuncionamento } from "./funcionamento.js";
 import { calcularPreco, paraCentavos } from "./preco.js";
-import { calcularPrazoPix } from "./prazoPix.js";
+import { calcularPrazoPix, diaEmBrasilia } from "./prazoPix.js";
 
 export class SaborInvalidoError extends RegraDeNegocioError {}
 
@@ -43,9 +44,12 @@ function codigoDuplicado(err: unknown): boolean {
 }
 
 export async function criarPedido(input: CriarPedidoInput) {
-  const [faixas, config] = await Promise.all([
+  await aplicarReajustesVencidos();
+  // Vale o preço do dia para o qual o pedido é (o agendado, ou hoje), não o do dia em que foi feito.
+  const [faixas, config, reajuste] = await Promise.all([
     prisma.faixaPreco.findMany(),
     prisma.configuracao.findUniqueOrThrow({ where: { id: 1 } }),
+    obterReajusteDoDia(diaEmBrasilia(input.horarioAgendado ?? new Date())),
   ]);
 
   validarPedidoNoFuncionamento(
@@ -65,9 +69,9 @@ export async function criarPedido(input: CriarPedidoInput) {
   const preco = calcularPreco({
     quantidade: input.quantidade,
     tipoEntrega: input.tipoEntrega,
-    faixas: faixas.map((f) => ({ quantidade: f.quantidade, valorCentavos: paraCentavos(f.valor) })),
+    faixas: (reajuste?.faixas ?? faixas).map((f) => ({ quantidade: f.quantidade, valorCentavos: paraCentavos(f.valor) })),
     config: {
-      valorUnidadeAcimaDe100Centavos: paraCentavos(config.valorUnidadeAcimaDe100),
+      valorUnidadeAcimaDe100Centavos: paraCentavos(reajuste?.valorUnidadeAcimaDe100 ?? config.valorUnidadeAcimaDe100),
       taxaEntregaCentavos: paraCentavos(config.taxaEntregaDe50a199),
       taxaEntregaAte49Centavos: paraCentavos(config.taxaEntregaAte49),
       entregaGratisAPartirDe: config.entregaGratisAPartirDe,

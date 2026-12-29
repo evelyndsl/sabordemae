@@ -21,6 +21,14 @@ export const valoresRespostaSchema = z.object({
   quantidadeMinima: z.number(),
   quantidadeMaxima: z.number(),
   passo: z.number(),
+  // Reajustes futuros, do mais próximo ao mais distante.
+  programados: z.array(
+    z.object({
+      aPartirDe: z.string(),
+      faixas: z.array(z.object({ quantidade: z.number(), valor: z.string() })),
+      valorPorUnidade: z.string(),
+    }),
+  ),
 });
 
 export const tempoPreparoRespostaSchema = z.object({ minimoMin: z.number(), maximoMin: z.number() });
@@ -242,3 +250,9 @@ export const atualizarValoresSchema = z.object({
     ),
   valorUnidadeAcimaDe100: valorEmReais(1000).refine((v) => v > 0, "O valor deve ser maior que zero."),
 });
+
+export const programarValoresSchema = atualizarValoresSchema.extend({
+  aPartirDe: z.iso.date("Informe uma data válida."),
+});
+
+export const reajusteParamsSchema = z.object({ aPartirDe: z.iso.date("Informe uma data válida.") });

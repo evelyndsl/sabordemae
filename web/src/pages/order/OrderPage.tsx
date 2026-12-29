@@ -22,6 +22,8 @@ import { apagarDados, carregarDados, salvarDados } from "@/lib/dados-cliente";
 import { useConsentimento } from "@/lib/consentimento";
 import { carregarUltimoPedido, salvarUltimoPedido } from "@/lib/ultimo-pedido";
 import {
+  diaEmBrasilia,
+  formatarDiaMes,
   menorHorarioDeEntrega,
   textoHorario,
   textoPeriodo,
@@ -31,7 +33,12 @@ import {
   formatPhone,
   normalizarTelefone,
 } from "@/lib/format";
-import { calcularDesconto, calcularPreco, quantidadeValida } from "@/lib/preco";
+import {
+  calcularDesconto,
+  calcularPreco,
+  quantidadeValida,
+  valoresNaData,
+} from "@/lib/preco";
 import { validarPedido, valorTroco } from "@/lib/validar-pedido";
 import Quantidade from "./components/quantidade";
 import Sabores from "./components/sabores";
@@ -164,11 +171,26 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
         ? escolhidos.length
         : 0;
 
+  // Vale o preço do dia para o qual o pedido é: o agendado, ou hoje.
+  const diaDoPedido = diaEmBrasilia(
+    quando === "agendar" && horario ? new Date(horario) : new Date(),
+  );
+  const tabela = useMemo(
+    () => valoresNaData(valores, diaDoPedido),
+    [valores, diaDoPedido],
+  );
+  const proximoReajuste = valores.programados?.[0];
+  const avisoPreco = !proximoReajuste
+    ? null
+    : diaDoPedido >= proximoReajuste.aPartirDe
+      ? `Valores já com os preços novos, válidos a partir de ${formatarDiaMes(proximoReajuste.aPartirDe)}.`
+      : `Os preços mudam para pedidos a partir de ${formatarDiaMes(proximoReajuste.aPartirDe)}.`;
+
   // O subtotal já aparece com a quantidade; a taxa e o total só depois de escolher entrega ou retirada.
   const subtotal = useMemo(
     () =>
-      qtdOk ? calcularPreco(qtd, "RETIRADA", valores, taxas).subtotal : null,
-    [qtd, qtdOk, valores, taxas],
+      qtdOk ? calcularPreco(qtd, "RETIRADA", tabela, taxas).subtotal : null,
+    [qtd, qtdOk, tabela, taxas],
   );
   // Bebidas escolhidas: o valor (quantidade x preço) entra no total (a API confere ao criar o pedido).
   const bebidaObrigatoria = bebidas.length > 0;
@@ -190,12 +212,12 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
       : 0;
   const preco = useMemo(() => {
     if (!qtdOk || !tipo) return null;
-    const base = calcularPreco(qtd, tipo, valores, taxas);
+    const base = calcularPreco(qtd, tipo, tabela, taxas);
     return {
       ...base,
       total: Math.round((base.total + valorBebida - desconto) * 100) / 100,
     };
-  }, [qtd, qtdOk, tipo, valores, taxas, valorBebida, desconto]);
+  }, [qtd, qtdOk, tipo, tabela, taxas, valorBebida, desconto]);
   const faltaParaGratis = taxas.entregaGratisAPartirDe - (qtdOk ? qtd : 0);
 
   const formasPagamento = (
@@ -464,6 +486,7 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
       {/* Resumo */}
       <Resumo
         tempo={tempo}
+        avisoPreco={avisoPreco}
         tipo={tipo}
         qtd={qtd}
         qtdOk={qtdOk}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calcularDesconto, calcularPreco, quantidadeValida } from '@/lib/preco'
+import { calcularDesconto, calcularPreco, quantidadeValida, valoresNaData } from '@/lib/preco'
 import type { TaxasEntrega, Valores } from '@/types/types'
 
 // Mesmos valores e exemplos do api/APP.md.
@@ -48,6 +48,19 @@ describe('quantidadeValida', () => {
     expect(quantidadeValida(10, valores)).toBe(true)
     expect(quantidadeValida(1000, valores)).toBe(true)
     for (const invalida of [0, 5, 15, 10.5, 1010, NaN]) expect(quantidadeValida(invalida, valores)).toBe(false)
+  })
+})
+
+describe('valoresNaData', () => {
+  const programado: Valores = {
+    ...valores,
+    programados: [{ aPartirDe: '2027-01-01', faixas: [{ quantidade: 10, valor: '15.00' }], valorPorUnidade: '0.70' }],
+  }
+
+  it('usa o reajuste só a partir da data', () => {
+    expect(calcularPreco(10, 'RETIRADA', valoresNaData(programado, '2026-12-31'), taxas).total).toBe(13)
+    expect(calcularPreco(10, 'RETIRADA', valoresNaData(programado, '2027-01-01'), taxas).total).toBe(15)
+    expect(calcularPreco(110, 'RETIRADA', valoresNaData(programado, '2027-01-02'), taxas).total).toBe(77)
   })
 })
 

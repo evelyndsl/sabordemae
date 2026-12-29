@@ -4,6 +4,17 @@ import type { Cupom, TaxasEntrega, TipoEntrega, Valores } from '@/types/types'
 
 const toCents = (v: string) => Math.round(parseFloat(v) * 100)
 
+/** Tabela que vale no dia (AAAA-MM-DD) para o qual o pedido é: a atual ou a de um reajuste programado. */
+export function valoresNaData(valores: Valores, dia: string): Valores {
+  const reajuste = valores.programados?.filter((r) => r.aPartirDe <= dia).at(-1)
+  if (!reajuste) return valores
+  return {
+    ...valores,
+    faixas: reajuste.faixas,
+    acimaDe: { ...valores.acimaDe, valorPorUnidade: reajuste.valorPorUnidade },
+  }
+}
+
 export function quantidadeValida(qtd: number, valores: Valores) {
   return (
     Number.isInteger(qtd) &&

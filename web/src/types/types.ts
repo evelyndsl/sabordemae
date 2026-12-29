@@ -24,6 +24,15 @@ export interface Valores {
   quantidadeMinima: number
   quantidadeMaxima: number
   passo: number
+  /** Reajustes futuros, do mais próximo ao mais distante. */
+  programados?: ReajusteProgramado[]
+}
+
+export interface ReajusteProgramado {
+  /** AAAA-MM-DD: primeiro dia em que vale. */
+  aPartirDe: string
+  faixas: { quantidade: number; valor: string }[]
+  valorPorUnidade: string
 }
 
 export interface TempoPreparo {

@@ -175,6 +175,10 @@ export const api = {
   removerFotoBebida: (id: number) => request<Bebida>(`/bebidas/${id}/foto`, { method: 'DELETE', auth: true }),
   salvarValores: (body: { faixas: { quantidade: number; valor: number }[]; valorUnidadeAcimaDe100: number }) =>
     request<Valores>('/valores', { method: 'PUT', auth: true, body }),
+  programarValores: (body: { aPartirDe: string; faixas: { quantidade: number; valor: number }[]; valorUnidadeAcimaDe100: number }) =>
+    request<Valores>('/valores/programados', { method: 'PUT', auth: true, body }),
+  cancelarReajuste: (aPartirDe: string) =>
+    request<Valores>(`/valores/programados/${aPartirDe}`, { method: 'DELETE', auth: true }),
   salvarTaxas: (body: { taxaAte49: number; taxaDe50a199: number }) =>
     request<TaxasEntrega>('/taxa-entrega', { method: 'PUT', auth: true, body }),
   salvarTempoPreparo: (body: TempoPreparo) =>

@@ -158,6 +158,8 @@ Cadastro pelo painel (**Cupons**), com as rotas do admin `GET /admin/cupons`, `P
 | GET | `/pedidos`, `/admin/sabores`, `/admin/bebidas` (todas, com `vendaAtiva`) | admin |
 | PUT | `/pedido/:codigo/status`, `/pedido/:codigo/tempo-preparo` | admin |
 | PUT | `/tempo-preparo`, `/taxa-entrega`, `/pix`, `/valores`, `/funcionamento`, `/ferias` | admin |
+| PUT | `/valores/programados` (reajuste a partir de uma data) | admin |
+| DELETE | `/valores/programados/{AAAA-MM-DD}` | admin |
 | PUT | `/marca` (nome e cores), `/marca/logo` (logo em base64; `modo`: `claro` ou `escuro`) | admin |
 | DELETE | `/pedido/:codigo` (exclusão definitiva), `/marca/logo` (`?modo=escuro` remove só a logo do modo escuro) | admin |
 | POST | `/sabores`, `/bebidas` | admin |
@@ -403,6 +405,8 @@ Repita sem token, com token inválido (`Bearer abc`) e com token adulterado (alt
 | 92 | Valor `0` ou negativo | 400 |
 | 93 | Valor com 3 casas decimais (`13.999`) | 400 |
 | 94 | Restaurar os valores originais (13, 20, 29, 35, 39, 44, 49, 55, 59, 64 e `0.64`) | 200 |
+
+**Reajuste programado** — `PUT /valores/programados` recebe o mesmo body de `PUT /valores` mais `aPartirDe` (`AAAA-MM-DD`, a partir de amanhã). Pedidos agendados para essa data ou depois já usam a tabela nova; os demais seguem na atual. No dia, ela vira a atual sozinha. Enviar de novo a mesma data substitui; `DELETE /valores/programados/{data}` cancela. `GET /valores` lista os futuros em `programados`.
 
 #### 4.10 Fluxo completo (cenário de ponta a ponta)
 

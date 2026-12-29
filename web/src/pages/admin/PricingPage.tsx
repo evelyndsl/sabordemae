@@ -8,6 +8,8 @@ import { useFetch } from '@/hooks/use-fetch'
 import { useSave } from '@/hooks/use-save'
 import { api } from '@/lib/api'
 import { formatPrice, hasMaxTwoDecimals, moneyToInput, parseMoney } from '@/lib/format'
+import { diaEmBrasilia } from '@/lib/funcionamento'
+import { valoresNaData } from '@/lib/preco'
 import type { TaxasEntrega, TempoPreparo, Valores } from '@/types/types'
 
 // Valida um valor em reais. `allowZero`: a taxa de entrega pode ser R$ 0,00.
@@ -46,7 +48,22 @@ function MoneyField({
   )
 }
 
-function ValoresForm({ valores, onSaved }: { valores: Valores; onSaved: (v: Valores) => void }) {
+type TabelaDigitada = { faixas: { quantidade: number; valor: number }[]; valorUnidadeAcimaDe100: number }
+
+/** Campos das faixas e do preço por unidade, preenchidos com `valores`. */
+function TabelaForm({
+  id,
+  valores,
+  botao,
+  onSalvar,
+  children,
+}: {
+  id: string
+  valores: Valores
+  botao: string
+  onSalvar: (tabela: TabelaDigitada) => Promise<void>
+  children?: React.ReactNode
+}) {
   const [faixas, setFaixas] = useState(() => Object.fromEntries(valores.faixas.map((f) => [f.quantidade, moneyToInput(f.valor)])))
   const [acima, setAcima] = useState(moneyToInput(valores.acimaDe.valorPorUnidade))
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -64,24 +81,22 @@ function ValoresForm({ valores, onSaved }: { valores: Valores; onSaved: (v: Valo
     setErrors(next)
     if (Object.keys(next).length) return save.fail('Corrija os campos destacados.')
 
-    await save.run(async () => {
-      const salvo = await api.salvarValores({
+    await save.run(() =>
+      onSalvar({
         faixas: valores.faixas.map((f) => ({ quantidade: f.quantidade, valor: parseMoney(faixas[f.quantidade])! })),
         valorUnidadeAcimaDe100: parseMoney(acima)!,
-      })
-      onSaved(salvo)
-    })
+      }),
+    )
   }
 
   return (
-    <form onSubmit={submit} className="section" noValidate>
-      <h3 className="section__title">Tabela de preços</h3>
-      <p className="section__hint">Valor total do pedido para cada quantidade. Acima de {valores.acimaDe.quantidade} unidades, cobra-se por unidade.</p>
+    <form onSubmit={submit} noValidate>
+      {children}
       <div className="price-grid">
         {valores.faixas.map((f) => (
           <MoneyField
             key={f.quantidade}
-            id={`faixa-${f.quantidade}`}
+            id={`${id}-${f.quantidade}`}
             label={`${f.quantidade} unidades`}
             value={faixas[f.quantidade] ?? ''}
             onChange={(v) => { setFaixas((p) => ({ ...p, [f.quantidade]: v })); save.reset() }}
@@ -89,7 +104,7 @@ function ValoresForm({ valores, onSaved }: { valores: Valores; onSaved: (v: Valo
           />
         ))}
         <MoneyField
-          id="acima"
+          id={`${id}-acima`}
           label={`Acima de ${valores.acimaDe.quantidade} un. (por unidade)`}
           value={acima}
           onChange={(v) => { setAcima(v); save.reset() }}
@@ -97,10 +112,77 @@ function ValoresForm({ valores, onSaved }: { valores: Valores; onSaved: (v: Valo
         />
       </div>
       <div className="form-actions">
-        <Button type="submit" disabled={save.saving}>{save.saving ? 'Salvando...' : 'Salvar preços'}</Button>
+        <Button type="submit" disabled={save.saving}>{save.saving ? 'Salvando...' : botao}</Button>
         <FormStatus error={save.error} saved={save.saved} />
       </div>
     </form>
+  )
+}
+
+function ValoresForm({ valores, onSaved }: { valores: Valores; onSaved: (v: Valores) => void }) {
+  return (
+    <section className="section">
+      <h3 className="section__title">Tabela de preços atual</h3>
+      <p className="section__hint">Valor total do pedido para cada quantidade. Acima de {valores.acimaDe.quantidade} unidades, cobra-se por unidade.</p>
+      <TabelaForm id="faixa" valores={valores} botao="Salvar preços" onSalvar={async (t) => onSaved(await api.salvarValores(t))} />
+    </section>
+  )
+}
+
+const dataBR = (dia: string) => dia.split('-').reverse().join('/')
+
+function ReajusteForm({ valores, onSaved }: { valores: Valores; onSaved: (v: Valores) => void }) {
+  const amanha = diaEmBrasilia(new Date(Date.now() + 24 * 3600_000))
+  const [data, setData] = useState('')
+  // Data já programada: os campos mostram a tabela dela, para editar. Senão, a atual.
+  const programados = valores.programados ?? []
+  const existente = programados.find((r) => r.aPartirDe === data)
+  const cancelar = useSave()
+
+  return (
+    <section className="section">
+      <h3 className="section__title">Reajuste programado</h3>
+      <p className="section__hint">
+        Os novos valores valem para pedidos a partir da data escolhida, inclusive os agendados hoje para ela. Até lá, vale a tabela atual.
+      </p>
+
+      {programados.map((r) => (
+        <div key={r.aPartirDe} className="alert alert--info mb-3 flex flex-wrap items-center justify-between gap-2">
+          <span>Novos preços a partir de {dataBR(r.aPartirDe)}</span>
+          <span className="flex gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setData(r.aPartirDe)}>Editar</Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={cancelar.saving}
+              onClick={() => cancelar.run(async () => onSaved(await api.cancelarReajuste(r.aPartirDe)))}
+            >
+              Cancelar reajuste
+            </Button>
+          </span>
+        </div>
+      ))}
+      <FormStatus error={cancelar.error} saved={false} />
+
+      <div className="field mb-4">
+        <Label htmlFor="reajuste-data">Começa a valer em</Label>
+        <Input id="reajuste-data" type="date" min={amanha} value={data} onChange={(e) => setData(e.target.value)} />
+      </div>
+
+      {data && (
+        <TabelaForm
+          key={data}
+          id="reajuste"
+          valores={valoresNaData(valores, data)}
+          botao={existente ? 'Atualizar reajuste' : 'Programar reajuste'}
+          onSalvar={async (t) => {
+            if (data < amanha) throw new Error('A data do reajuste deve ser a partir de amanhã.')
+            onSaved(await api.programarValores({ aPartirDe: data, ...t }))
+          }}
+        />
+      )}
+    </section>
   )
 }
 
@@ -191,7 +273,7 @@ export default function PricingPage() {
         <div>
           <h2 className="page-head__title">Preços e entrega</h2>
           <p className="page-head__text">
-            Novos valores valem para pedidos feitos a partir de agora. Pedidos já criados mantêm o preço da época.
+            O que você salvar aqui vale a partir de agora; para mudar o preço numa data futura, use o reajuste programado. Pedidos já criados mantêm o preço da época.
           </p>
         </div>
       </div>
@@ -206,6 +288,7 @@ export default function PricingPage() {
             Exemplo: 50 unidades com entrega = {formatPrice(parseFloat(dados.data.valores.faixas.find((f) => f.quantidade === 50)?.valor ?? '0') + parseFloat(dados.data.taxas.taxaDe50a199))}.
           </p>
           <ValoresForm valores={dados.data.valores} onSaved={(valores) => dados.mutate((d) => ({ ...d, valores }))} />
+          <ReajusteForm valores={dados.data.valores} onSaved={(valores) => dados.mutate((d) => ({ ...d, valores }))} />
           <TaxasForm taxas={dados.data.taxas} onSaved={(taxas) => dados.mutate((d) => ({ ...d, taxas }))} />
           <TempoForm tempo={dados.data.tempo} onSaved={(tempo) => dados.mutate((d) => ({ ...d, tempo }))} />
         </>
