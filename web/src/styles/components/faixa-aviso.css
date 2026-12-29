@@ -1,48 +1,62 @@
-/* Faixa rolante com o aviso de férias, presa logo abaixo do cabeçalho da página de pedido. */
-.faixa-ferias {
+/* Faixas rolantes de aviso (férias e reajuste), presas logo abaixo do cabeçalho da página de pedido. */
+.faixas {
   position: sticky;
   /* Altura do .site-header: 4rem + 1px da borda. */
   top: calc(4rem + 1px);
   z-index: 19;
+}
+
+.faixa-aviso {
   display: flex;
   overflow: hidden;
   padding-block: 0.625rem;
-  background: #ca0000;
   color: #fff;
   line-height: 1.5rem;
   font-weight: 700;
   white-space: nowrap;
   user-select: none;
 
+  &[data-tipo='ferias'] {
+    background: #ca0000;
+  }
+
+  &[data-tipo='reajuste'] {
+    background: #a14a00;
+  }
+
   /* Passar o mouse pausa, para dar tempo de ler. */
-  &:hover .faixa-ferias__grupo {
+  &:hover .faixa-aviso__grupo {
     animation-play-state: paused;
   }
 }
 
-.faixa-ferias__grupo {
+.faixa-aviso__grupo {
   display: flex;
   flex-shrink: 0;
   justify-content: space-around;
   min-width: 100%;
-  animation: faixa-ferias-rolar 40s linear infinite;
+  animation: faixa-aviso-rolar 40s linear infinite;
 }
 
-.faixa-ferias__item {
+.faixa-aviso__item {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   padding-inline: 1.5rem;
 }
 
-/* Com a faixa no topo, o resumo do pedido (fixo em telas largas) para abaixo dela. */
+/* Com faixas no topo, o resumo do pedido (fixo em telas largas) para abaixo delas. */
 @media (min-width: 64rem) {
-  .faixa-ferias ~ .page .summary {
+  .faixas:has(.faixa-aviso) ~ .page .summary {
     top: 8.75rem;
+  }
+
+  .faixas:has(.faixa-aviso + .faixa-aviso) ~ .page .summary {
+    top: 11.5rem;
   }
 }
 
-@keyframes faixa-ferias-rolar {
+@keyframes faixa-aviso-rolar {
   to {
     transform: translateX(-100%);
   }
@@ -50,15 +64,15 @@
 
 /* Quem pede menos movimento vê o aviso parado, centralizado e uma vez só. */
 @media (prefers-reduced-motion: reduce) {
-  .faixa-ferias__grupo {
+  .faixa-aviso__grupo {
     justify-content: center;
     animation: none;
     white-space: normal;
     text-align: center;
   }
 
-  .faixa-ferias__grupo ~ .faixa-ferias__grupo,
-  .faixa-ferias__item ~ .faixa-ferias__item {
+  .faixa-aviso__grupo ~ .faixa-aviso__grupo,
+  .faixa-aviso__item ~ .faixa-aviso__item {
     display: none;
   }
 }

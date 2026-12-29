@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Clock, History, Info, MapPinCheck, Search, Store } from "lucide-react";
 import { AvisoEntrega } from "@/components/aviso-entrega";
 import { FaixaFerias } from "@/components/faixa-ferias";
+import { FaixaReajuste } from "@/components/faixa-reajuste";
 import { ErrorState, LoadingState } from "@/components/state-views";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -630,17 +631,21 @@ function AvisoFuncionamento({ f }: { f: Funcionamento }) {
 
 export default function OrderPage() {
   const catalogo = useFetch(api.catalogo, []);
+  const reajuste = catalogo.data?.valores.programados?.[0];
 
   return (
     <>
       <AvisoEntrega />
       <SiteHeader whatsapp={catalogo.data?.pix.whatsapp} />
-      {catalogo.data?.funcionamento.ferias && (
-        <FaixaFerias
-          ferias={catalogo.data.funcionamento.ferias}
-          emAndamento={catalogo.data.funcionamento.motivoFechado === "FERIAS"}
-        />
-      )}
+      <div className="faixas">
+        {catalogo.data?.funcionamento.ferias && (
+          <FaixaFerias
+            ferias={catalogo.data.funcionamento.ferias}
+            emAndamento={catalogo.data.funcionamento.motivoFechado === "FERIAS"}
+          />
+        )}
+        {reajuste && <FaixaReajuste aPartirDe={reajuste.aPartirDe} />}
+      </div>
       <main className="page">
         <section className="hero">
           {catalogo.data && (
