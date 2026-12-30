@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useStatusUpdate } from '@/hooks/use-status-update'
 import { useFetch } from '@/hooks/use-fetch'
 import { api } from '@/lib/api'
+import { ordenarPedidos } from '@/lib/ordenar-pedidos'
 import { allStatuses, formatDateTime, formatPhone, formatPrice, formatTime, intervaloDoPeriodo, nextStatus, notaDivisao, paymentLabels, QUANDO_PRONTO, statusLabels, textoEndereco, tipoLabels, todayISO, type Periodo } from '@/lib/format'
 import type { PedidoAdmin, StatusPedido } from '@/types/types'
 
@@ -85,7 +86,7 @@ export default function DashboardPage() {
   const [dia, setDia] = useState(todayISO())
   const [filtro, setFiltro] = useState<StatusPedido | 'todos'>('todos')
 
-  // Padrão: todos os pedidos, de todos os dias (do mais recente para o mais antigo, como a API entrega).
+  // Padrão: todos os pedidos, de todos os dias. A ordem vem de ordenarPedidos (data de entrega).
   const [periodo, setPeriodo] = useState<Periodo>('todos')
   const [porPagina, setPorPagina] = useState<number>(TAMANHOS_PAGINA[0])
   const [pagina, setPagina] = useState(1)
@@ -105,7 +106,7 @@ export default function DashboardPage() {
     { label: 'Em produção', value: String(count('EM_PRODUCAO')), icon: ChefHat },
     { label: 'Faturamento (finalizados)', value: formatPrice(faturamento), icon: DollarSign },
   ]
-  const filtrados = lista.filter((p) => filtro === 'todos' || p.status === filtro)
+  const filtrados = ordenarPedidos(lista.filter((p) => filtro === 'todos' || p.status === filtro))
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / porPagina))
   // A lista é atualizada em segundo plano e pode encolher: nunca fica numa página que não existe mais.
   const paginaAtual = Math.min(pagina, totalPaginas)
