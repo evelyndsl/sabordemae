@@ -32,12 +32,25 @@ export function situacaoCupom(c: CupomAdmin, hoje: string) {
   return "Ativo";
 }
 
-/** "maria da silva" -> "Maria Da Silva". Só mexe na inicial: o resto fica como o cliente digitou ("XV"). */
+// Numerais romanos até 39 ("Rua XV de Novembro", "João Paulo II").
+const NUMERAL_ROMANO = /^(?=[ivx]{2})x{0,3}(ix|iv|v?i{0,3})$/i;
+
+/**
+ * "MARIA da SILVA" -> "Maria Da Silva": inicial maiúscula e o resto minúsculo, como quer que o cliente digite.
+ * Ficam em maiúsculo os numerais romanos e as siglas de rodovia ("BR-376").
+ * Trechos que começam com número ("10B") ficam como foram digitados.
+ */
 export const capitalizarPalavras = (texto: string) =>
-  texto.replace(
-    /(^|[\s\-/(])(\p{Ll})/gu,
-    (_, antes: string, letra: string) => antes + letra.toLocaleUpperCase("pt-BR"),
-  );
+  texto.replace(/(^|[\s\-/(])(\p{L}[^\s\-/()]*)/gu, (_, antes: string, palavra: string, inicio: number) => {
+    const rodovia = /^(br|pr)$/i.test(palavra) && /^[\s-]?\d/.test(texto.slice(inicio + antes.length + palavra.length));
+    if (rodovia || NUMERAL_ROMANO.test(palavra)) return antes + palavra.toLocaleUpperCase("pt-BR");
+    // A segunda regra cobre "D'Ávila".
+    return antes + palavra
+      .toLocaleLowerCase("pt-BR")
+      .replace(/^(\p{L}['’])?(\p{L})/u, (_, prefixo: string = "", letra: string) =>
+        prefixo.toLocaleUpperCase("pt-BR") + letra.toLocaleUpperCase("pt-BR"),
+      );
+  });
 
 /** "Rua das Flores, 123 - Centro". Pedidos antigos (sem número/bairro) mostram só o endereço. */
 export function textoEndereco(p: {

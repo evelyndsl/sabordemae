@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { situacaoCupom, notaDivisao, formatPhone, telefoneColado, intervaloDoPeriodo, hasMaxTwoDecimals, nextStatus, parseMoney, statusFlow, normalizarTelefone, telefoneValido } from '@/lib/format'
+import { situacaoCupom, notaDivisao, formatPhone, telefoneColado, intervaloDoPeriodo, hasMaxTwoDecimals, nextStatus, parseMoney, statusFlow, normalizarTelefone, telefoneValido, capitalizarPalavras } from '@/lib/format'
 
 describe('statusFlow e nextStatus', () => {
   it('Pix passa pelas etapas de pagamento antes de aguardando', () => {
@@ -124,5 +124,19 @@ describe('situacaoCupom (painel)', () => {
     expect(situacaoCupom({ ...cupom, ativo: false }, '2026-12-05')).toBe('Desativado')
     expect(situacaoCupom({ ...cupom, tipo: 'UNICO', inicio: null, fim: null, usos: 1 }, '2026-12-05')).toBe('Usado')
     expect(situacaoCupom({ ...cupom, tipo: 'EXCLUSIVO', inicio: null, fim: null, usos: 1 }, '2026-12-05')).toBe('Usado')
+  })
+})
+
+describe('capitalizarPalavras', () => {
+  it.each([
+    ['MARIA Silva', 'Maria Silva'],
+    ['maria SILVA', 'Maria Silva'],
+    ['JOSÉ ÂNGELO', 'José Ângelo'],
+    ['ana-MARIA d\'ÁVILA', 'Ana-Maria D\'Ávila'],
+    ['RUA XV DE NOVEMBRO', 'Rua XV De Novembro'],
+    ['rodovia br-376, casa 10B', 'Rodovia BR-376, Casa 10B'],
+    ['VIVI', 'Vivi'],
+  ])('%s -> %s', (entrada, esperado) => {
+    expect(capitalizarPalavras(entrada)).toBe(esperado)
   })
 })
