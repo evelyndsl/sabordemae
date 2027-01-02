@@ -27,6 +27,8 @@ export interface Valores {
   passo: number
   /** Preços do salgado congelado; null = a loja não oferece. */
   congelado?: { faixas: { quantidade: number; valor: string }[]; valorPorUnidade: string } | null
+  /** Preços salvos do congelado, mesmo com a venda desligada (painel). */
+  congeladoCadastrado?: { faixas: { quantidade: number; valor: string }[]; valorPorUnidade: string } | null
   /** Reajuste que já vale e ainda é avisado (AAAA-MM-DD; `ate` = último dia do aviso). */
   reajusteRecente?: { desde: string; ate: string } | null
   /** Reajustes futuros, do mais próximo ao mais distante. */

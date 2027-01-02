@@ -8,6 +8,7 @@ import {
   atualizarTempoPreparoSchema,
   atualizarValoresSchema,
   avisoReajusteSchema,
+  vendaCongeladoSchema,
   programarValoresSchema,
   reajusteParamsSchema,
   funcionamentoRespostaSchema,
@@ -25,7 +26,7 @@ import {
   cancelarReajuste,
   definirAvisoReajuste,
   programarValores,
-  removerValoresCongelado,
+  definirVendaCongelado,
 } from "../../services/catalogo.js";
 import {
   atualizarEnderecoRetirada,
@@ -119,10 +120,10 @@ export const adminConfigRoutes: FastifyPluginAsyncZod = async (app) => {
     async (request) => atualizarValoresCongelado(request.body),
   );
 
-  app.delete(
-    "/valores/congelado",
-    { schema: { response: { 200: valoresRespostaSchema } } },
-    async () => removerValoresCongelado(),
+  app.put(
+    "/valores/congelado/venda",
+    { schema: { body: vendaCongeladoSchema, response: { 200: valoresRespostaSchema } } },
+    async (request) => definirVendaCongelado(request.body.ativa),
   );
 
   app.put(

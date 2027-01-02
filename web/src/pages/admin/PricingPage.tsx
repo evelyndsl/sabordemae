@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { FormStatus } from '@/components/form-status'
+import { Switch } from '@/components/switch'
 import { ErrorState, LoadingState } from '@/components/state-views'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -56,6 +57,7 @@ function TabelaForm({
   valores,
   botao,
   vazio,
+  acoes,
   onSalvar,
   children,
 }: {
@@ -64,6 +66,8 @@ function TabelaForm({
   botao: string
   /** Campos em branco (tabela que ainda não existe). */
   vazio?: boolean
+  /** Controles na mesma linha do botão de salvar. */
+  acoes?: React.ReactNode
   onSalvar: (tabela: TabelaDigitada) => Promise<void>
   children?: React.ReactNode
 }) {
@@ -116,6 +120,7 @@ function TabelaForm({
       </div>
       <div className="form-actions">
         <Button type="submit" disabled={save.saving}>{save.saving ? 'Salvando...' : botao}</Button>
+        {acoes}
         <FormStatus error={save.error} saved={save.saved} />
       </div>
     </form>
@@ -125,7 +130,7 @@ function TabelaForm({
 function ValoresForm({ valores, onSaved }: { valores: Valores; onSaved: (v: Valores) => void }) {
   return (
     <section className="section">
-      <h3 className="section__title">Tabela de preços atual</h3>
+      <h3 className="section__title">Preços dos salgados fritos</h3>
       <p className="section__hint">Valor total do pedido para cada quantidade. Acima de {valores.acimaDe.quantidade} unidades, cobra-se por unidade.</p>
       <TabelaForm id="faixa" valores={valores} botao="Salvar preços" onSalvar={async (t) => onSaved(await api.salvarValores(t))} />
     </section>
@@ -141,6 +146,8 @@ function ReajusteForm({ valores, onSaved }: { valores: Valores; onSaved: (v: Val
   const programados = valores.programados ?? []
   const existente = programados.find((r) => r.aPartirDe === data)
   const cancelar = useSave()
+  const aviso = useSave()
+  const recente = valores.reajusteRecente
 
   return (
     <section className="section">
@@ -185,70 +192,61 @@ function ReajusteForm({ valores, onSaved }: { valores: Valores; onSaved: (v: Val
           }}
         />
       )}
+
+      <div className="switch-row">
+        <div>
+          <Label htmlFor="aviso-reajuste">Aviso de reajuste no app</Label>
+          <p className="field__hint">
+            {recente
+              ? `Os clientes veem que os preços mudaram em ${dataBR(recente.desde)}. O aviso sai sozinho depois de ${dataBR(recente.ate)}.`
+              : 'Liga sozinho por 30 dias quando um reajuste começa a valer. Ligue aqui se mudou os preços direto na tabela.'}
+          </p>
+        </div>
+        <Switch
+          id="aviso-reajuste"
+          checked={!!recente}
+          disabled={aviso.saving}
+          onChange={(v) => aviso.run(async () => onSaved(await api.salvarAvisoReajuste(v)))}
+        />
+      </div>
+      <FormStatus error={aviso.error} saved={false} />
     </section>
   )
 }
 
 function CongeladoForm({ valores, onSaved }: { valores: Valores; onSaved: (v: Valores) => void }) {
-  const remover = useSave()
-  const atual = valores.congelado
+  const venda = useSave()
+  const salvo = valores.congeladoCadastrado
+  const ativa = !!valores.congelado
 
   return (
     <section className="section">
-      <h3 className="section__title">Preços do salgado congelado</h3>
+      <h3 className="section__title">Preços dos salgados congelados</h3>
       <p className="section__hint">
-        {atual
-          ? 'O congelado está à venda: o cliente escolhe entre frito e congelado no primeiro passo. O reajuste programado não muda estes valores.'
-          : 'O congelado ainda não está à venda. Preencha todos os valores e salve para ele aparecer no app.'}
+        {salvo
+          ? 'Com a venda ligada, o cliente escolhe entre frito e congelado no primeiro passo. O reajuste programado não muda estes valores.'
+          : 'Preencha todos os valores e salve para poder ligar a venda do congelado.'}
       </p>
       <TabelaForm
-        key={atual ? 'com' : 'sem'}
+        key={salvo ? 'com' : 'sem'}
         id="congelado"
-        vazio={!atual}
-        valores={atual ? { ...valores, faixas: atual.faixas, acimaDe: { ...valores.acimaDe, valorPorUnidade: atual.valorPorUnidade } } : valores}
-        botao={atual ? 'Salvar preços do congelado' : 'Começar a vender congelado'}
+        vazio={!salvo}
+        valores={salvo ? { ...valores, faixas: salvo.faixas, acimaDe: { ...valores.acimaDe, valorPorUnidade: salvo.valorPorUnidade } } : valores}
+        botao="Salvar preços"
         onSalvar={async (t) => onSaved(await api.salvarValoresCongelado(t))}
+        acoes={
+          <span className="flex items-center gap-2">
+            <Switch
+              id="venda-congelado"
+              checked={ativa}
+              disabled={!salvo || venda.saving}
+              onChange={(v) => venda.run(async () => onSaved(await api.salvarVendaCongelado(v)))}
+            />
+            <Label htmlFor="venda-congelado">Vender congelado</Label>
+            <FormStatus error={venda.error} saved={false} />
+          </span>
+        }
       />
-      {atual && (
-        <div className="form-actions">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={remover.saving}
-            onClick={() => remover.run(async () => onSaved(await api.removerValoresCongelado()))}
-          >
-            Parar de vender congelado
-          </Button>
-          <FormStatus error={remover.error} saved={false} />
-        </div>
-      )}
-    </section>
-  )
-}
-
-function AvisoReajusteForm({ valores, onSaved }: { valores: Valores; onSaved: (v: Valores) => void }) {
-  const save = useSave()
-  const recente = valores.reajusteRecente
-
-  return (
-    <section className="section">
-      <h3 className="section__title">Aviso de reajuste</h3>
-      <p className="section__hint">
-        {recente
-          ? `Os clientes estão vendo o aviso de que os preços mudaram em ${dataBR(recente.desde)}. Ele sai sozinho depois de ${dataBR(recente.ate)}.`
-          : 'Quando um reajuste programado começa a valer, o app avisa os clientes por 30 dias. Se você mudou os preços direto na tabela, ligue o aviso aqui.'}
-      </p>
-      <div className="form-actions">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={save.saving}
-          onClick={() => save.run(async () => onSaved(await api.salvarAvisoReajuste(!recente)))}
-        >
-          {recente ? 'Tirar o aviso' : 'Mostrar o aviso por 30 dias'}
-        </Button>
-        <FormStatus error={save.error} saved={false} />
-      </div>
     </section>
   )
 }
@@ -355,9 +353,8 @@ export default function PricingPage() {
             Exemplo: 50 unidades com entrega = {formatPrice(parseFloat(dados.data.valores.faixas.find((f) => f.quantidade === 50)?.valor ?? '0') + parseFloat(dados.data.taxas.taxaDe50a199))}.
           </p>
           <ValoresForm valores={dados.data.valores} onSaved={(valores) => dados.mutate((d) => ({ ...d, valores }))} />
-          <ReajusteForm valores={dados.data.valores} onSaved={(valores) => dados.mutate((d) => ({ ...d, valores }))} />
-          <AvisoReajusteForm valores={dados.data.valores} onSaved={(valores) => dados.mutate((d) => ({ ...d, valores }))} />
           <CongeladoForm valores={dados.data.valores} onSaved={(valores) => dados.mutate((d) => ({ ...d, valores }))} />
+          <ReajusteForm valores={dados.data.valores} onSaved={(valores) => dados.mutate((d) => ({ ...d, valores }))} />
           <TaxasForm taxas={dados.data.taxas} onSaved={(taxas) => dados.mutate((d) => ({ ...d, taxas }))} />
           <TempoForm tempo={dados.data.tempo} onSaved={(tempo) => dados.mutate((d) => ({ ...d, tempo }))} />
         </>

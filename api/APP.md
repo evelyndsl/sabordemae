@@ -38,7 +38,7 @@ Quero 50 unidades sendo 10 bolinha de queijo, 10 pastel de carne, 10 coxinhas, 1
 | 100 unidades | R$ 64,00 |
 | Acima de 100 unidades | R$ 0,64 por unidade |
 
-- Salgado frito ou congelado: o congelado tem tabela própria e só aparece no app quando o admin preenche todos os valores. O reajuste programado vale só para o frito. Pedido sem `preparo` é frito.
+- Salgado frito ou congelado: o congelado tem tabela própria e só aparece no app com todos os valores salvos e a venda ligada. O reajuste programado vale só para o frito. Pedido sem `preparo` é frito.
 - Depois que um reajuste começa a valer, o app avisa os clientes por 30 dias.
 
 ### Métodos de pagamento
@@ -126,8 +126,8 @@ Tudo no horário de Brasília. `GET /funcionamento` (público) devolve `{ horari
 | `PUT /ferias` | `{ inicio, fim }` em `"AAAA-MM-DD"`; os dois `null` removem. `fim` não pode ser antes de `inicio` nem estar no passado |
 | `PUT /pix` | `{ tipo: CPF \| CNPJ \| TELEFONE \| ALEATORIA, chave }`. CPF e CNPJ são validados pelos dígitos verificadores, o telefone exige DDD e a chave aleatória deve ser um UUID |
 | `PUT /valores` | Tabela completa (10 a 100) mais `valorUnidadeAcimaDe100` |
-| `PUT /valores/congelado` | Mesmo corpo do `PUT /valores`, com os preços do congelado (a partir daí ele fica à venda) |
-| `DELETE /valores/congelado` | Deixa de vender congelado |
+| `PUT /valores/congelado` | Mesmo corpo do `PUT /valores`, com os preços do congelado (salvar não liga a venda) |
+| `PUT /valores/congelado/venda` | `ativa`: liga ou desliga a venda do congelado, mantendo os preços |
 | `PUT /valores/aviso-reajuste` | `ativo`: liga por 30 dias, a partir de hoje, ou tira o aviso de reajuste |
 | `GET /admin/sabores` | Todos os sabores, inclusive desativados |
 | `POST /sabores` | Cria sabor (nome único) |

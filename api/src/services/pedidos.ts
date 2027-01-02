@@ -68,7 +68,9 @@ export async function criarPedido(input: CriarPedidoInput) {
 
   // O congelado tem tabela própria e não entra no reajuste programado.
   const congelado =
-    input.preparo === TipoPreparo.CONGELADO ? tabelaCongelado(faixas, config.valorCongeladoAcimaDe100) : null;
+    input.preparo === TipoPreparo.CONGELADO && config.vendaCongeladoAtiva
+      ? tabelaCongelado(faixas, config.valorCongeladoAcimaDe100)
+      : null;
   if (input.preparo === TipoPreparo.CONGELADO && !congelado) {
     throw new RegraDeNegocioError("O salgado congelado não está disponível no momento.");
   }

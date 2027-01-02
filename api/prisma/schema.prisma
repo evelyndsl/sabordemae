@@ -125,6 +125,8 @@ model Configuracao {
   valorUnidadeAcimaDe100          Decimal      @default(0.64) @db.Decimal(10, 2)
   // Congelado, acima de 100 unidades. O congelado só é oferecido com este valor e o das 10 faixas preenchidos.
   valorCongeladoAcimaDe100        Decimal?     @db.Decimal(10, 2)
+  // Chave da venda do congelado: desligada, os preços ficam salvos mas o app não oferece.
+  vendaCongeladoAtiva             Boolean      @default(false)
   // Dia (AAAA-MM-DD) do último reajuste: o aviso no app continua por 30 dias a partir dele. Nulo = sem aviso.
   reajusteAplicadoEm              String?      @db.VarChar(10)
   // Taxa de entrega de até 49 unidades.
