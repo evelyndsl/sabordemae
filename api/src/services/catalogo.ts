@@ -115,7 +115,9 @@ export async function obterValores() {
       quantidade: LIMITE_TABELA,
       valorPorUnidade: config.valorUnidadeAcimaDe100.toFixed(2),
     },
-    congelado: tabelaCongelado(faixas, config.valorCongeladoAcimaDe100),
+    // `congelado` é o que está à venda; `congeladoCadastrado`, o que o painel edita (ligado ou não).
+    congelado: config.vendaCongeladoAtiva ? tabelaCongelado(faixas, config.valorCongeladoAcimaDe100) : null,
+    congeladoCadastrado: tabelaCongelado(faixas, config.valorCongeladoAcimaDe100),
     reajusteRecente: avisoReajuste(config.reajusteAplicadoEm),
     quantidadeMinima: QUANTIDADE_MINIMA,
     quantidadeMaxima: QUANTIDADE_MAXIMA,
@@ -238,12 +240,15 @@ export async function atualizarValoresCongelado(dados: DadosTabela) {
   return obterValores();
 }
 
-/** Deixa de oferecer o congelado (pedidos já feitos mantêm o valor deles). */
-export async function removerValoresCongelado() {
-  await prisma.$transaction([
-    prisma.faixaPreco.updateMany({ data: { valorCongelado: null } }),
-    prisma.configuracao.update({ where: { id: 1 }, data: { valorCongeladoAcimaDe100: null } }),
-  ]);
+/** Liga ou desliga a venda do congelado, sem mexer nos preços salvos. */
+export async function definirVendaCongelado(ativa: boolean) {
+  if (ativa) {
+    const [faixas, config] = await Promise.all([prisma.faixaPreco.findMany(), obterConfiguracao()]);
+    if (!tabelaCongelado(faixas, config.valorCongeladoAcimaDe100)) {
+      throw new RegraDeNegocioError("Salve os preços do congelado antes de ativar a venda.");
+    }
+  }
+  await prisma.configuracao.update({ where: { id: 1 }, data: { vendaCongeladoAtiva: ativa } });
   return obterValores();
 }
 

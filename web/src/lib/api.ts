@@ -179,7 +179,8 @@ export const api = {
     request<Valores>('/valores/programados', { method: 'PUT', auth: true, body }),
   salvarValoresCongelado: (body: { faixas: { quantidade: number; valor: number }[]; valorUnidadeAcimaDe100: number }) =>
     request<Valores>('/valores/congelado', { method: 'PUT', auth: true, body }),
-  removerValoresCongelado: () => request<Valores>('/valores/congelado', { method: 'DELETE', auth: true }),
+  salvarVendaCongelado: (ativa: boolean) =>
+    request<Valores>('/valores/congelado/venda', { method: 'PUT', auth: true, body: { ativa } }),
   salvarAvisoReajuste: (ativo: boolean) =>
     request<Valores>('/valores/aviso-reajuste', { method: 'PUT', auth: true, body: { ativo } }),
   cancelarReajuste: (aPartirDe: string) =>

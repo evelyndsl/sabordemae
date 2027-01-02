@@ -15,19 +15,21 @@ const NOME_DO_TIPO: Record<TipoChavePix, string> = {
 export const saborRespostaSchema = z.object({ id: z.number(), nome: z.string() });
 export const saborAdminRespostaSchema = saborRespostaSchema.extend({ ativo: z.boolean() });
 
+const tabelaPrecosSchema = z.object({
+  faixas: z.array(z.object({ quantidade: z.number(), valor: z.string() })),
+  valorPorUnidade: z.string(),
+});
+
 export const valoresRespostaSchema = z.object({
   faixas: z.array(z.object({ quantidade: z.number(), valor: z.string() })),
   acimaDe: z.object({ quantidade: z.number(), valorPorUnidade: z.string() }),
   quantidadeMinima: z.number(),
   quantidadeMaxima: z.number(),
   passo: z.number(),
-  // Preços do salgado congelado; null = a loja não oferece congelado.
-  congelado: z
-    .object({
-      faixas: z.array(z.object({ quantidade: z.number(), valor: z.string() })),
-      valorPorUnidade: z.string(),
-    })
-    .nullable(),
+  // Preços do salgado congelado à venda; null = a loja não oferece.
+  congelado: tabelaPrecosSchema.nullable(),
+  // Preços salvos do congelado, mesmo com a venda desligada (usado no painel).
+  congeladoCadastrado: tabelaPrecosSchema.nullable(),
   // Reajuste que já vale e ainda deve ser avisado (AAAA-MM-DD; `ate` = último dia do aviso).
   reajusteRecente: z.object({ desde: z.string(), ate: z.string() }).nullable(),
   // Reajustes futuros, do mais próximo ao mais distante.
@@ -265,5 +267,7 @@ export const programarValoresSchema = atualizarValoresSchema.extend({
 });
 
 export const avisoReajusteSchema = z.object({ ativo: z.boolean() });
+
+export const vendaCongeladoSchema = z.object({ ativa: z.boolean() });
 
 export const reajusteParamsSchema = z.object({ aPartirDe: z.iso.date("Informe uma data válida.") });
