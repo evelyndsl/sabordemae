@@ -39,6 +39,7 @@ export async function criarPedidoDireto(dados: {
   tipoEntrega: "ENTREGA" | "RETIRADA";
   formaPagamento?: "DINHEIRO" | "CARTAO" | "PIX";
   horarioAgendado?: Date | null;
+  preparo?: "FRITO" | "CONGELADO";
 }) {
   const { criarPedido } = await import("../src/services/pedidos.js");
   const entrega = dados.tipoEntrega === "ENTREGA";
@@ -48,6 +49,7 @@ export async function criarPedidoDireto(dados: {
     telefone: "11912345678",
     formaPagamento: dados.formaPagamento ?? "DINHEIRO",
     quantidade: dados.quantidade,
+    preparo: dados.preparo ?? "FRITO",
     tipoEntrega: dados.tipoEntrega,
     sabores: [],
     endereco: entrega ? "Rua das Flores" : undefined,

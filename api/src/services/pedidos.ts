@@ -1,9 +1,9 @@
-import { FormaPagamento, StatusPedido, TipoCupom, TipoEntrega } from "../generated/prisma/enums.js";
+import { FormaPagamento, StatusPedido, TipoCupom, TipoEntrega, TipoPreparo } from "../generated/prisma/enums.js";
 import { gerarCodigoPedido } from "../lib/codigo.js";
 import { NaoEncontradoError, RegraDeNegocioError, codigoErroPrisma } from "../lib/errors.js";
 import { prisma } from "../lib/prisma.js";
 import type { CriarPedidoInput } from "../schemas/pedido.js";
-import { aplicarReajustesVencidos, obterReajusteDoDia } from "./catalogo.js";
+import { aplicarReajustesVencidos, obterReajusteDoDia, tabelaCongelado } from "./catalogo.js";
 import { calcularDesconto, chaveDeUso, validarCupom } from "./cupons.js";
 import { validarPedidoNoFuncionamento } from "./funcionamento.js";
 import { calcularPreco, paraCentavos } from "./preco.js";
@@ -66,12 +66,25 @@ export async function criarPedido(input: CriarPedidoInput) {
     }
   }
 
+  // O congelado tem tabela própria e não entra no reajuste programado.
+  const congelado =
+    input.preparo === TipoPreparo.CONGELADO ? tabelaCongelado(faixas, config.valorCongeladoAcimaDe100) : null;
+  if (input.preparo === TipoPreparo.CONGELADO && !congelado) {
+    throw new RegraDeNegocioError("O salgado congelado não está disponível no momento.");
+  }
+  const tabela = congelado
+    ? { faixas: congelado.faixas, valorUnidadeAcimaDe100: congelado.valorPorUnidade }
+    : {
+        faixas: reajuste?.faixas ?? faixas,
+        valorUnidadeAcimaDe100: reajuste?.valorUnidadeAcimaDe100 ?? config.valorUnidadeAcimaDe100,
+      };
+
   const preco = calcularPreco({
     quantidade: input.quantidade,
     tipoEntrega: input.tipoEntrega,
-    faixas: (reajuste?.faixas ?? faixas).map((f) => ({ quantidade: f.quantidade, valorCentavos: paraCentavos(f.valor) })),
+    faixas: tabela.faixas.map((f) => ({ quantidade: f.quantidade, valorCentavos: paraCentavos(f.valor) })),
     config: {
-      valorUnidadeAcimaDe100Centavos: paraCentavos(reajuste?.valorUnidadeAcimaDe100 ?? config.valorUnidadeAcimaDe100),
+      valorUnidadeAcimaDe100Centavos: paraCentavos(tabela.valorUnidadeAcimaDe100),
       taxaEntregaCentavos: paraCentavos(config.taxaEntregaDe50a199),
       taxaEntregaAte49Centavos: paraCentavos(config.taxaEntregaAte49),
       entregaGratisAPartirDe: config.entregaGratisAPartirDe,
@@ -140,6 +153,7 @@ export async function criarPedido(input: CriarPedidoInput) {
           codigo: gerarCodigoPedido(),
           nomeCliente: input.nomeCliente,
           telefone: input.telefone,
+          preparo: input.preparo,
           tipoEntrega: input.tipoEntrega,
           endereco: ehEntrega ? (input.endereco ?? null) : null,
           numero: ehEntrega ? (input.numero ?? null) : null,

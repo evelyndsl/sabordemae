@@ -1,6 +1,6 @@
 import { Clock, ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, preparoLabels } from "@/lib/format";
 import CampoCupom from "./cupom";
 import type { calcularPreco } from "@/lib/preco";
 import type {
@@ -8,9 +8,12 @@ import type {
   ModoSabores,
   TempoPreparo,
   TipoEntrega,
+  TipoPreparo,
 } from "@/types/types";
 
 interface ResumoProps {
+  /** Frito ou congelado; null = a loja não vende congelado ou o cliente ainda não escolheu. */
+  preparo: TipoPreparo | null;
   tempo: TempoPreparo;
   /** Aviso de reajuste programado (null = não há). */
   avisoPreco: string | null;
@@ -35,6 +38,7 @@ interface ResumoProps {
 }
 
 const Resumo = ({
+  preparo,
   tempo,
   avisoPreco,
   tipo,
@@ -59,6 +63,12 @@ const Resumo = ({
         <ShoppingBag className="size-5" /> Resumo do pedido
       </h2>
       <dl className="summary__rows">
+        {preparo && (
+          <div className="summary__row">
+            <dt>Salgados</dt>
+            <dd>{preparoLabels[preparo]}</dd>
+          </div>
+        )}
         <div className="summary__row">
           <dt>Unidades</dt>
           <dd>

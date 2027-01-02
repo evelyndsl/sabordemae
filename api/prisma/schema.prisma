@@ -12,6 +12,11 @@ enum TipoEntrega {
   RETIRADA
 }
 
+enum TipoPreparo {
+  FRITO
+  CONGELADO
+}
+
 enum FormaPagamento {
   DINHEIRO
   CARTAO
@@ -97,6 +102,8 @@ model FaixaPreco {
   id         Int     @id @default(autoincrement())
   quantidade Int     @unique
   valor      Decimal @db.Decimal(10, 2)
+  // Preço da mesma quantidade com o salgado congelado. Nulo = congelado ainda sem preço.
+  valorCongelado Decimal? @db.Decimal(10, 2)
 }
 
 // Tabela de preços programada: vale para pedidos cujo dia (agendado ou hoje) seja `aPartirDe` ou depois.
@@ -116,6 +123,10 @@ model Configuracao {
   tempoPreparoMinimoMin           Int          @default(30)
   tempoPreparoMaximoMin           Int          @default(60)
   valorUnidadeAcimaDe100          Decimal      @default(0.64) @db.Decimal(10, 2)
+  // Congelado, acima de 100 unidades. O congelado só é oferecido com este valor e o das 10 faixas preenchidos.
+  valorCongeladoAcimaDe100        Decimal?     @db.Decimal(10, 2)
+  // Dia (AAAA-MM-DD) do último reajuste: o aviso no app continua por 30 dias a partir dele. Nulo = sem aviso.
+  reajusteAplicadoEm              String?      @db.VarChar(10)
   // Taxa de entrega de até 49 unidades.
   taxaEntregaAte49                Decimal      @default(7.00) @db.Decimal(10, 2)
   // Taxa de entrega de 50 a 199 unidades.
@@ -173,6 +184,8 @@ model Pedido {
   codigo               String         @unique @db.VarChar(12)
   nomeCliente          String         @db.VarChar(120)
   telefone             String         @db.VarChar(20)
+  // Pedidos de antes do congelado são todos fritos.
+  preparo              TipoPreparo    @default(FRITO)
   tipoEntrega          TipoEntrega
   // Entrega: rua/avenida, número e bairro (número e bairro são nulos só em pedidos antigos).
   endereco             String?        @db.VarChar(300)

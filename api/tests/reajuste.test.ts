@@ -101,4 +101,28 @@ describe("reajuste de preço programado", () => {
     expect((await cancelar()).json().programados).toEqual([]);
     expect((await cancelar()).statusCode).toBe(404);
   });
+
+  it("depois que o preço novo passa a valer, o app avisa por 30 dias", async () => {
+    const prisma = await obterPrisma();
+    const avisar = async (dias: number) => {
+      await prisma.configuracao.update({ where: { id: 1 }, data: { reajusteAplicadoEm: emDias(-dias).dia } });
+      return (await app.inject({ url: "/valores" })).json().reajusteRecente;
+    };
+    expect((await avisar(0)).desde).toBe(emDias(0).dia);
+    expect((await avisar(29)).ate).toBe(emDias(0).dia);
+    expect(await avisar(30)).toBeNull();
+  });
+
+  it("reajuste que entra em vigor liga o aviso, e o admin pode tirar", async () => {
+    const prisma = await obterPrisma();
+    await prisma.configuracao.update({ where: { id: 1 }, data: { reajusteAplicadoEm: null } });
+    const dia = emDias(0).dia;
+    await prisma.reajustePreco.create({
+      data: { aPartirDe: dia, faixas: tabela.faixas.map((f) => ({ ...f, valor: "1.00" })), valorUnidadeAcimaDe100: 1 },
+    });
+    expect((await app.inject({ url: "/valores" })).json().reajusteRecente.desde).toBe(dia);
+
+    const tirar = await app.inject({ method: "PUT", url: "/valores/aviso-reajuste", headers, payload: { ativo: false } });
+    expect(tirar.json().reajusteRecente).toBeNull();
+  });
 });

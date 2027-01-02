@@ -32,7 +32,7 @@ export function mensagemAcompanharPedido(
 
   const bloco2 = [
     `Cliente: ${p.nomeCliente}`,
-    `Quantidade: ${p.quantidadeTotal} unidades`,
+    `Quantidade: ${p.quantidadeTotal} unidades${p.preparo === "CONGELADO" ? " (congelados)" : ""}`,
     misto
       ? "Sabores: Misto"
       : lista(

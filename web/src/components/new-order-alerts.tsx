@@ -24,7 +24,7 @@ export function NewOrderAlerts() {
               <div className="order-alert__body">
                 <p className="order-alert__title">Novo pedido!</p>
                 <p className="order-alert__text">
-                  {p.nomeCliente} · {p.quantidadeTotal} un. · {formatPrice(p.total)}
+                  {p.nomeCliente} · {p.quantidadeTotal} un.{p.preparo === 'CONGELADO' ? ' congelado' : ''} · {formatPrice(p.total)}
                 </p>
                 <Link to={`/admin/pedidos/${p.codigo}`} onClick={() => dismiss(p.codigo)} className="order-alert__link">
                   Ver pedido {p.codigo}

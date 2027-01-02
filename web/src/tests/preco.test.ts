@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calcularDesconto, calcularPreco, quantidadeValida, valoresNaData } from '@/lib/preco'
+import { calcularDesconto, calcularPreco, quantidadeValida, valoresNaData, tabelaDoPedido } from '@/lib/preco'
 import type { TaxasEntrega, Valores } from '@/types/types'
 
 // Mesmos valores e exemplos do api/APP.md.
@@ -74,5 +74,17 @@ describe('calcularDesconto', () => {
     const cupom = { codigo: 'D', tipoDesconto: 'PERCENTUAL', valor: '10.00', descontoMaximo: '20.00' } as const
     expect(calcularDesconto(69, cupom)).toBe(6.9)
     expect(calcularDesconto(300, cupom)).toBe(20)
+  })
+})
+
+describe('tabelaDoPedido', () => {
+  const comCongelado: Valores = {
+    ...valores,
+    congelado: { faixas: [{ quantidade: 10, valor: '9.00' }], valorPorUnidade: '0.40' },
+  }
+
+  it('o congelado usa a própria tabela; o frito segue a normal', () => {
+    expect(calcularPreco(10, 'RETIRADA', tabelaDoPedido(comCongelado, 'CONGELADO', '2027-01-01'), taxas).total).toBe(9)
+    expect(calcularPreco(10, 'RETIRADA', tabelaDoPedido(comCongelado, 'FRITO', '2027-01-01'), taxas).total).toBe(13)
   })
 })

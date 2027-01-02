@@ -7,6 +7,8 @@ import type {
 } from "@/types/types";
 
 interface SaboresProps {
+  /** Número do passo no formulário. */
+  passo: number;
   sabores: Sabor[];
   /** Quantidade do pedido e se ela é válida (a soma dos sabores é comparada com ela). */
   qtd: number;
@@ -24,6 +26,7 @@ interface SaboresProps {
 }
 
 const Sabores = ({
+  passo,
   sabores,
   qtd,
   qtdOk,
@@ -66,7 +69,7 @@ const Sabores = ({
   return (
     <section className="section">
       <h2 className="section__title">
-        <span className="section__step">2</span> Sabores
+        <span className="section__step">{passo}</span> Sabores
       </h2>
       <p className="section__hint">
         Deixe misto, diga a quantidade de cada sabor ou só marque os sabores

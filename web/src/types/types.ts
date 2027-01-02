@@ -1,6 +1,7 @@
 // Tipos espelhando o contrato da API (api/src/schemas). Valores em reais chegam como string ("44.00").
 
 export type TipoEntrega = 'ENTREGA' | 'RETIRADA'
+export type TipoPreparo = 'FRITO' | 'CONGELADO'
 export type FormaPagamento = 'DINHEIRO' | 'CARTAO' | 'PIX'
 export type StatusPedido =
   | 'PEDIDO_RECEBIDO' // status inicial de todo pedido
@@ -24,6 +25,10 @@ export interface Valores {
   quantidadeMinima: number
   quantidadeMaxima: number
   passo: number
+  /** Preços do salgado congelado; null = a loja não oferece. */
+  congelado?: { faixas: { quantidade: number; valor: string }[]; valorPorUnidade: string } | null
+  /** Reajuste que já vale e ainda é avisado (AAAA-MM-DD; `ate` = último dia do aviso). */
+  reajusteRecente?: { desde: string; ate: string } | null
   /** Reajustes futuros, do mais próximo ao mais distante. */
   programados?: ReajusteProgramado[]
 }
@@ -129,6 +134,7 @@ export interface Pedido {
   codigo: string
   status: StatusPedido
   nomeCliente: string
+  preparo: TipoPreparo
   tipoEntrega: TipoEntrega
   /** Entrega: rua ou avenida. Pedidos antigos podem ter número e bairro dentro dele. */
   endereco: string | null
@@ -219,6 +225,8 @@ export interface CriarPedidoBody {
   sabores: { saborId: number; quantidade?: number }[]
   /** Bebidas com quantidade; [] = não quer bebida. Obrigatório quando há bebidas à venda. */
   bebidas?: { bebidaId: number; quantidade: number }[]
+  /** Ausente = frito. */
+  preparo?: TipoPreparo
   tipoEntrega: TipoEntrega
   /** Entrega: rua ou avenida, número e bairro são obrigatórios. */
   endereco?: string

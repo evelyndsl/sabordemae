@@ -8,6 +8,8 @@ import {
 import type { Erros } from "@/types/types";
 
 interface DadosClienteProps {
+  /** Número do passo no formulário. */
+  passo: number;
   nome: string;
   setNome: (v: string) => void;
   telefone: string;
@@ -20,6 +22,7 @@ interface DadosClienteProps {
 }
 
 const DadosCliente = ({
+  passo,
   nome,
   setNome,
   telefone,
@@ -32,7 +35,7 @@ const DadosCliente = ({
   return (
     <section className="section">
       <h2 className="section__title">
-        <span className="section__step">5</span> Seus dados
+        <span className="section__step">{passo}</span> Seus dados
       </h2>
       <div className="stack mt-3">
         <div className="field">

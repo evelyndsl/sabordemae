@@ -6,6 +6,7 @@ import type { Pedido } from '@/types/types'
 export function PedidoItens({ pedido: p, notaDividir }: { pedido: Pedido; notaDividir: string }) {
   return (
     <>
+      {p.preparo === 'CONGELADO' && <p className="mb-1.5 font-semibold">Salgados congelados</p>}
       <ul className="item-list mb-1.5">
         {p.itens.map((i) => (
           <li key={i.sabor}><span>{i.sabor}</span><span>{formatQtdItem(i.quantidade)}</span></li>

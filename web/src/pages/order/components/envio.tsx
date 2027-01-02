@@ -23,6 +23,8 @@ import type {
 } from "@/types/types";
 
 interface EnvioProps {
+  /** Número do passo no formulário. */
+  passo: number;
   taxas: TaxasEntrega;
   tempo: TempoPreparo;
   funcionamento: Funcionamento;
@@ -49,6 +51,7 @@ interface EnvioProps {
 }
 
 const Envio = ({
+  passo,
   taxas,
   tempo,
   funcionamento,
@@ -84,7 +87,7 @@ const Envio = ({
   return (
     <section className="section">
       <h2 className="section__title">
-        <span className="section__step">4</span> Entrega ou retirada
+        <span className="section__step">{passo}</span> Entrega ou retirada
       </h2>
       {pausa && (
         <div role="status" className="aviso-pausa">

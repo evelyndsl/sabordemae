@@ -10,6 +10,9 @@ import {
 } from "./preco.js";
 import { diaEmBrasilia } from "./prazoPix.js";
 
+// Por quantos dias o app continua avisando que os preços mudaram.
+export const DIAS_AVISO_REAJUSTE = 30;
+
 const emReais = (centavos: number) => (centavos / 100).toFixed(2);
 const paraDecimal = (reais: number) => emReais(Math.round(reais * 100));
 
@@ -63,6 +66,7 @@ export async function aplicarReajustesVencidos() {
 
   await prisma.$transaction([
     ...gravarTabelaAtual(paraTabela(ultimo)),
+    prisma.configuracao.update({ where: { id: 1 }, data: { reajusteAplicadoEm: ultimo.aPartirDe } }),
     prisma.reajustePreco.deleteMany({ where: { id: { in: vencidos.map((r) => r.id) } } }),
   ]);
 }
@@ -74,6 +78,27 @@ export async function obterReajusteDoDia(dia: string) {
     orderBy: { aPartirDe: "desc" },
   });
   return reajuste && paraTabela(reajuste);
+}
+
+/** Preços do congelado; null enquanto não estiverem todos preenchidos (a loja não oferece). */
+export function tabelaCongelado(
+  faixas: { quantidade: number; valorCongelado: { toFixed(c: number): string } | null }[],
+  valorAcima: { toFixed(c: number): string } | null,
+) {
+  if (!valorAcima || faixas.length === 0 || faixas.some((f) => !f.valorCongelado)) return null;
+  return {
+    faixas: faixas.map((f) => ({ quantidade: f.quantidade, valor: f.valorCongelado!.toFixed(2) })),
+    valorPorUnidade: valorAcima.toFixed(2),
+  };
+}
+
+/** Reajuste recente que o app ainda deve avisar; null quando não há ou já passaram os 30 dias. */
+export function avisoReajuste(desde: string | null, agora = new Date()) {
+  if (!desde) return null;
+  const limite = diaEmBrasilia(new Date(agora.getTime() - DIAS_AVISO_REAJUSTE * 24 * 3600_000));
+  if (desde <= limite) return null;
+  const ate = new Date(new Date(`${desde}T12:00:00-03:00`).getTime() + (DIAS_AVISO_REAJUSTE - 1) * 24 * 3600_000);
+  return { desde, ate: diaEmBrasilia(ate) };
 }
 
 export async function obterValores() {
@@ -90,6 +115,8 @@ export async function obterValores() {
       quantidade: LIMITE_TABELA,
       valorPorUnidade: config.valorUnidadeAcimaDe100.toFixed(2),
     },
+    congelado: tabelaCongelado(faixas, config.valorCongeladoAcimaDe100),
+    reajusteRecente: avisoReajuste(config.reajusteAplicadoEm),
     quantidadeMinima: QUANTIDADE_MINIMA,
     quantidadeMaxima: QUANTIDADE_MAXIMA,
     passo: PASSO_QUANTIDADE,
@@ -193,6 +220,40 @@ export async function atualizarValores(dados: DadosTabela) {
   // Senão um reajuste vencido ainda não aplicado sobrescreveria esta edição depois.
   await aplicarReajustesVencidos();
   await prisma.$transaction(gravarTabelaAtual(emDecimais(dados)));
+  return obterValores();
+}
+
+// O reajuste programado vale só para o frito; o congelado muda na hora.
+export async function atualizarValoresCongelado(dados: DadosTabela) {
+  const tabela = emDecimais(dados);
+  await prisma.$transaction([
+    ...tabela.faixas.map((f) =>
+      prisma.faixaPreco.update({ where: { quantidade: f.quantidade }, data: { valorCongelado: f.valor } }),
+    ),
+    prisma.configuracao.update({
+      where: { id: 1 },
+      data: { valorCongeladoAcimaDe100: tabela.valorUnidadeAcimaDe100 },
+    }),
+  ]);
+  return obterValores();
+}
+
+/** Deixa de oferecer o congelado (pedidos já feitos mantêm o valor deles). */
+export async function removerValoresCongelado() {
+  await prisma.$transaction([
+    prisma.faixaPreco.updateMany({ data: { valorCongelado: null } }),
+    prisma.configuracao.update({ where: { id: 1 }, data: { valorCongeladoAcimaDe100: null } }),
+  ]);
+  return obterValores();
+}
+
+/** Liga (contando de hoje) ou tira o aviso de reajuste, para mudanças feitas direto na tabela atual. */
+export async function definirAvisoReajuste(ativo: boolean) {
+  await aplicarReajustesVencidos();
+  await prisma.configuracao.update({
+    where: { id: 1 },
+    data: { reajusteAplicadoEm: ativo ? diaEmBrasilia(new Date()) : null },
+  });
   return obterValores();
 }
 

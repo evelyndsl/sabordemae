@@ -1,12 +1,16 @@
 import { Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatarDiaMes } from "@/lib/funcionamento";
+import { AvisoReajuste } from "@/components/aviso-reajuste";
 import type { Valores } from "@/types/types";
 
 const QUICK_QUANTITIES = [10, 20, 30, 50, 100, 200];
 
 interface QuantidadeProps {
+  /** Número do passo no formulário. */
+  passo: number;
+  /** O aviso de reajuste fica no passo 1; com o passo "frito ou congelado", não é aqui. */
+  mostrarAviso: boolean;
   valores: Valores;
   /** Texto digitado no campo (pode estar vazio ou inválido). */
   qtdText: string;
@@ -19,6 +23,8 @@ interface QuantidadeProps {
 }
 
 const Quantidade = ({
+  passo,
+  mostrarAviso,
   valores,
   qtdText,
   setQtdText,
@@ -26,8 +32,6 @@ const Quantidade = ({
   qtdOk,
   erro,
 }: QuantidadeProps) => {
-  const reajuste = valores.programados?.[0];
-
   function bump(delta: number) {
     // Campo vazio ou inválido: os botões começam pela quantidade mínima.
     if (!qtdOk) return setQtdText(String(valores.quantidadeMinima));
@@ -44,19 +48,13 @@ const Quantidade = ({
   return (
     <section className="section">
       <h2 className="section__title">
-        <span className="section__step">1</span> Quantas unidades?
+        <span className="section__step">{passo}</span> Quantas unidades?
       </h2>
       <p className="section__hint">
         Mini salgados em múltiplos de {valores.passo}. Quanto maior o pedido,
         menor o preço por unidade.
       </p>
-      {reajuste && (
-        <p className="alert alert--info mb-3">
-          <strong>Reajuste de valores:</strong> para pedidos a partir de{" "}
-          {formatarDiaMes(reajuste.aPartirDe)}, incluindo pedidos agendados a partir dessa data,
-          o valor novo será mostrado no resumo do pedido assim que você escolher a data.
-        </p>
-      )}
+      {mostrarAviso && <AvisoReajuste valores={valores} />}
       <div className="qty">
         <Button
           type="button"

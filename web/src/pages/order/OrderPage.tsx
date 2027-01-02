@@ -38,9 +38,10 @@ import {
   calcularDesconto,
   calcularPreco,
   quantidadeValida,
-  valoresNaData,
+  tabelaDoPedido,
 } from "@/lib/preco";
 import { validarPedido, valorTroco } from "@/lib/validar-pedido";
+import Preparo from "./components/preparo";
 import Quantidade from "./components/quantidade";
 import Sabores from "./components/sabores";
 import BebidaEscolha from "./components/bebida";
@@ -56,6 +57,7 @@ import type {
   Funcionamento,
   FormaPagamento,
   TipoEntrega,
+  TipoPreparo,
   Quando,
   Erros,
   ModoSabores,
@@ -118,6 +120,10 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
   const [lembrar, setLembrar] = useState(true);
 
   // Nada vem pré-selecionado: o cliente escolhe cada opção (null = ainda não escolheu).
+  // Sem congelado à venda não há o que escolher: todo pedido é frito e o passo nem aparece.
+  const temCongelado = !!valores.congelado;
+  const [escolhaPreparo, setPreparo] = useState<TipoPreparo | null>(null);
+  const preparo: TipoPreparo | null = temCongelado ? escolhaPreparo : "FRITO";
   const [qtdText, setQtdText] = useState("");
   const [modoSabores, setModoSabores] = useState<ModoSabores | null>(null);
   const [selecao, setSelecao] = useState<Record<number, number>>({}); // modo "quantidades": saborId -> unidades
@@ -177,11 +183,12 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
     quando === "agendar" && horario ? new Date(horario) : new Date(),
   );
   const tabela = useMemo(
-    () => valoresNaData(valores, diaDoPedido),
-    [valores, diaDoPedido],
+    () => tabelaDoPedido(valores, preparo, diaDoPedido),
+    [valores, preparo, diaDoPedido],
   );
   const proximoReajuste = valores.programados?.[0];
-  const avisoPreco = !proximoReajuste
+  // O reajuste programado não vale para o congelado.
+  const avisoPreco = !proximoReajuste || preparo === "CONGELADO"
     ? null
     : diaDoPedido >= proximoReajuste.aPartirDe
       ? `Valores já com os preços novos, válidos a partir de ${formatarDiaMes(proximoReajuste.aPartirDe)}.`
@@ -190,8 +197,10 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
   // O subtotal já aparece com a quantidade; a taxa e o total só depois de escolher entrega ou retirada.
   const subtotal = useMemo(
     () =>
-      qtdOk ? calcularPreco(qtd, "RETIRADA", tabela, taxas).subtotal : null,
-    [qtd, qtdOk, tabela, taxas],
+      qtdOk && preparo
+        ? calcularPreco(qtd, "RETIRADA", tabela, taxas).subtotal
+        : null,
+    [qtd, qtdOk, preparo, tabela, taxas],
   );
   // Bebidas escolhidas: o valor (quantidade x preço) entra no total (a API confere ao criar o pedido).
   const bebidaObrigatoria = bebidas.length > 0;
@@ -212,15 +221,16 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
       ? calcularDesconto(subtotal + valorBebida, cupom)
       : 0;
   const preco = useMemo(() => {
-    if (!qtdOk || !tipo) return null;
+    if (!qtdOk || !tipo || !preparo) return null;
     const base = calcularPreco(qtd, tipo, tabela, taxas);
     return {
       ...base,
       total: Math.round((base.total + valorBebida - desconto) * 100) / 100,
     };
-  }, [qtd, qtdOk, tipo, tabela, taxas, valorBebida, desconto]);
+  }, [qtd, qtdOk, preparo, tipo, tabela, taxas, valorBebida, desconto]);
   const faltaParaGratis = taxas.entregaGratisAPartirDe - (qtdOk ? qtd : 0);
 
+  const base = temCongelado ? 1 : 0;
   const formasPagamento = (
     ["DINHEIRO", "CARTAO", "PIX"] as FormaPagamento[]
   ).filter((f) => f !== "PIX" || pix.configurada);
@@ -247,6 +257,7 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
     setConfirmandoDados(false);
     setErroGeral("");
     const e = validarPedido({
+      preparo,
       valores,
       funcionamento,
       qtd,
@@ -275,7 +286,7 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
       preco,
     });
     setErros(e);
-    if (Object.keys(e).length || !tipo || !pagamento) {
+    if (Object.keys(e).length || !preparo || !tipo || !pagamento) {
       // Leva o cliente até o primeiro campo com problema (o botão fica longe dos campos).
       if (Object.keys(e).length) {
         setErroGeral("Confira os campos destacados no formulário.");
@@ -317,6 +328,7 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
           quantidade: bebidasQtd[b.id],
         })),
       }),
+      preparo,
       tipoEntrega: tipo,
       endereco:
         tipo === "ENTREGA" ? capitalizarPalavras(endereco.trim()) : undefined,
@@ -384,8 +396,20 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
   return (
     <form onSubmit={submit} noValidate className="page-columns">
       <div className="stack">
-        {/* 1. Quantidade */}
+        {/* 1. Frito ou congelado (só quando há congelado à venda); os demais passos descem um número. */}
+        {temCongelado && (
+          <Preparo
+            valores={valores}
+            preparo={preparo}
+            setPreparo={setPreparo}
+            erro={erros.preparo}
+          />
+        )}
+
+        {/* Quantidade */}
         <Quantidade
+          passo={base + 1}
+          mostrarAviso={!temCongelado}
           valores={valores}
           qtdText={qtdText}
           setQtdText={setQtdText}
@@ -394,8 +418,9 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
           erro={erros.quantidade}
         />
 
-        {/* 2. Sabores */}
+        {/* Sabores */}
         <Sabores
+          passo={base + 2}
           sabores={sabores}
           qtd={qtd}
           qtdOk={qtdOk}
@@ -408,9 +433,10 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
           erro={erros.sabores}
         />
 
-        {/* 3. Bebidas (só quando há bebidas à venda) */}
+        {/* Bebidas (só quando há bebidas à venda) */}
         {bebidaObrigatoria && (
           <BebidaEscolha
+            passo={base + 3}
             bebidas={bebidas}
             quantidades={bebidasQtd}
             setQuantidades={setBebidasQtd}
@@ -420,8 +446,9 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
           />
         )}
 
-        {/* 4. Entrega ou retirada */}
+        {/* Entrega ou retirada */}
         <Envio
+          passo={base + 4}
           taxas={taxas}
           tempo={tempo}
           funcionamento={funcionamento}
@@ -446,8 +473,9 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
           erros={erros}
         />
 
-        {/* 5. Dados */}
+        {/* Dados */}
         <DadosCliente
+          passo={base + 5}
           nome={nome}
           setNome={setNome}
           telefone={telefone}
@@ -458,8 +486,9 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
           erros={erros}
         />
 
-        {/* 6. Pagamento */}
+        {/* Pagamento */}
         <Pagamento
+          passo={base + 6}
           formasPagamento={formasPagamento}
           pagamento={pagamento}
           setPagamento={setPagamento}
@@ -476,8 +505,9 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
           erros={erros}
         />
 
-        {/* 7. Observação */}
+        {/* Observação */}
         <Observacao
+          passo={base + 7}
           observacao={observacao}
           setObservacao={setObservacao}
           erros={erros}
@@ -486,6 +516,7 @@ function OrderForm({ catalogo }: { catalogo: Catalogo }) {
 
       {/* Resumo */}
       <Resumo
+        preparo={temCongelado ? preparo : null}
         tempo={tempo}
         avisoPreco={avisoPreco}
         tipo={tipo}
@@ -632,6 +663,7 @@ function AvisoFuncionamento({ f }: { f: Funcionamento }) {
 export default function OrderPage() {
   const catalogo = useFetch(api.catalogo, []);
   const reajuste = catalogo.data?.valores.programados?.[0];
+  const recente = catalogo.data?.valores.reajusteRecente;
 
   return (
     <>
@@ -644,7 +676,11 @@ export default function OrderPage() {
             emAndamento={catalogo.data.funcionamento.motivoFechado === "FERIAS"}
           />
         )}
-        {reajuste && <FaixaReajuste aPartirDe={reajuste.aPartirDe} />}
+        {reajuste ? (
+          <FaixaReajuste aPartirDe={reajuste.aPartirDe} />
+        ) : (
+          recente && <FaixaReajuste desde={recente.desde} />
+        )}
       </div>
       <main className="page">
         <section className="hero">

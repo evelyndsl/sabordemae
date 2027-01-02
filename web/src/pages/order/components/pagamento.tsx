@@ -17,6 +17,8 @@ const paymentDescriptions: Record<FormaPagamento, string> = {
 };
 
 interface PagamentoProps {
+  /** Número do passo no formulário. */
+  passo: number;
   formasPagamento: FormaPagamento[];
   pagamento: FormaPagamento | null;
   setPagamento: (f: FormaPagamento) => void;
@@ -36,6 +38,7 @@ interface PagamentoProps {
 }
 
 const Pagamento = ({
+  passo,
   formasPagamento,
   pagamento,
   setPagamento,
@@ -54,7 +57,7 @@ const Pagamento = ({
   return (
     <section className="section">
       <h2 className="section__title">
-        <span className="section__step">6</span> Pagamento
+        <span className="section__step">{passo}</span> Pagamento
       </h2>
       <div
         className={cn(

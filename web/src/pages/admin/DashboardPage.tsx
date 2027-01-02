@@ -32,6 +32,7 @@ function OrderCard({
             <p className="order-card__title">{pedido.nomeCliente}</p>
             <p className="order-card__meta">
               {pedido.codigo} · {formatTime(pedido.criadoEm)} · {tipoLabels[pedido.tipoEntrega]} · {paymentLabels[pedido.formaPagamento]}
+              {pedido.preparo === 'CONGELADO' && <strong> · CONGELADO</strong>}
             </p>
           </div>
           <StatusBadge status={pedido.status} />
