@@ -8,6 +8,8 @@ import type { Bebida } from "@/types/types";
 export const BEBIDA_QTD_MAXIMA = 50; // mesmo limite da API, por bebida
 
 interface BebidaProps {
+  /** Número do passo no formulário. */
+  passo: number;
   bebidas: Bebida[];
   /** bebidaId -> unidades (só as com quantidade maior que zero). */
   quantidades: Record<number, number>;
@@ -21,6 +23,7 @@ interface BebidaProps {
 // Passo 3: quantas unidades de cada bebida (pode ser mais de uma, de sabores diferentes) ou "Não quero bebida".
 // A escolha é obrigatória, como nos outros passos.
 const BebidaEscolha = ({
+  passo,
   bebidas,
   quantidades,
   setQuantidades,
@@ -46,7 +49,7 @@ const BebidaEscolha = ({
   return (
     <section className="section" id="bebida">
       <h2 className="section__title">
-        <span className="section__step">3</span> Bebidas
+        <span className="section__step">{passo}</span> Bebidas
       </h2>
       <p className="section__hint">
         Escolha quantas unidades quer de cada bebida, ou marque que não quer

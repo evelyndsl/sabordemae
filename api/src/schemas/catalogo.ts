@@ -21,6 +21,15 @@ export const valoresRespostaSchema = z.object({
   quantidadeMinima: z.number(),
   quantidadeMaxima: z.number(),
   passo: z.number(),
+  // Preços do salgado congelado; null = a loja não oferece congelado.
+  congelado: z
+    .object({
+      faixas: z.array(z.object({ quantidade: z.number(), valor: z.string() })),
+      valorPorUnidade: z.string(),
+    })
+    .nullable(),
+  // Reajuste que já vale e ainda deve ser avisado (AAAA-MM-DD; `ate` = último dia do aviso).
+  reajusteRecente: z.object({ desde: z.string(), ate: z.string() }).nullable(),
   // Reajustes futuros, do mais próximo ao mais distante.
   programados: z.array(
     z.object({
@@ -254,5 +263,7 @@ export const atualizarValoresSchema = z.object({
 export const programarValoresSchema = atualizarValoresSchema.extend({
   aPartirDe: z.iso.date("Informe uma data válida."),
 });
+
+export const avisoReajusteSchema = z.object({ ativo: z.boolean() });
 
 export const reajusteParamsSchema = z.object({ aPartirDe: z.iso.date("Informe uma data válida.") });

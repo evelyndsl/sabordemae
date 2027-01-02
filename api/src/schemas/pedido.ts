@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FormaPagamento, StatusPedido, TipoEntrega } from "../generated/prisma/enums.js";
+import { FormaPagamento, StatusPedido, TipoEntrega, TipoPreparo } from "../generated/prisma/enums.js";
 import { codigoCupomSchema } from "./cupons.js";
 import { normalizarTelefone, telefoneSchema } from "./telefone.js";
 import type { PedidoComItens } from "../services/pedidos.js";
@@ -43,6 +43,8 @@ export const criarPedidoSchema = z
       .multipleOf(PASSO_QUANTIDADE, `A quantidade deve ser múltipla de ${PASSO_QUANTIDADE}.`),
     // Vazio = pedido misto (o cliente não escolheu sabores).
     sabores: z.array(itemSaborSchema).max(50).default([]),
+    // Frito ou congelado (o preço muda). Ausente = frito.
+    preparo: z.enum(TipoPreparo).default(TipoPreparo.FRITO),
     tipoEntrega: z.enum(TipoEntrega),
     // Entrega: rua/avenida, número e bairro são obrigatórios (validados no superRefine). Vazio = não informado.
     endereco: textoOpcional(300),
@@ -150,6 +152,7 @@ export const pedidoRespostaSchema = z.object({
   codigo: z.string(),
   status: z.enum(StatusPedido),
   nomeCliente: z.string(),
+  preparo: z.enum(TipoPreparo),
   tipoEntrega: z.enum(TipoEntrega),
   endereco: z.string().nullable(),
   numero: z.string().nullable(),
@@ -204,6 +207,7 @@ export function paraResposta(p: PedidoComItens): z.infer<typeof pedidoRespostaSc
     codigo: p.codigo,
     status: p.status,
     nomeCliente: p.nomeCliente,
+    preparo: p.preparo,
     tipoEntrega: p.tipoEntrega,
     endereco: p.endereco,
     numero: p.numero,

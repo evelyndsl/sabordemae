@@ -14,6 +14,7 @@ const base: Pedido = {
   codigo: "XDAS456A",
   status: "EM_PRODUCAO",
   nomeCliente: "Evelyn Lacerda",
+  preparo: "FRITO",
   tipoEntrega: "ENTREGA",
   endereco: "Rua A",
   numero: "10",

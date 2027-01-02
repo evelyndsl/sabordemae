@@ -8,6 +8,7 @@ import type {
   ModoSabores,
   Quando,
   TipoEntrega,
+  TipoPreparo,
   Valores,
 } from '@/types/types'
 
@@ -24,6 +25,8 @@ export function valorTroco(texto: string) {
 
 /** Tudo o que a validação do pedido precisa saber. */
 export interface DadosPedido {
+  /** Frito ou congelado (null = ainda não escolheu). */
+  preparo: TipoPreparo | null
   valores: Valores
   funcionamento: Funcionamento
   qtd: number
@@ -63,6 +66,7 @@ export function validarPedido(d: DadosPedido): Erros {
   const e: Erros = {}
   const somaSabores = Object.values(d.selecao).reduce((a, b) => a + b, 0)
 
+  if (!d.preparo) e.preparo = 'Escolha frito ou congelado.'
   if (!d.qtdOk)
     e.quantidade = `Escolha de ${d.valores.quantidadeMinima} a ${d.valores.quantidadeMaxima} unidades, de ${d.valores.passo} em ${d.valores.passo}.`
   if (!d.modoSabores) e.sabores = 'Escolha como quer os sabores.'

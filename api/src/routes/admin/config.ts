@@ -7,6 +7,7 @@ import {
   atualizarTaxasEntregaSchema,
   atualizarTempoPreparoSchema,
   atualizarValoresSchema,
+  avisoReajusteSchema,
   programarValoresSchema,
   reajusteParamsSchema,
   funcionamentoRespostaSchema,
@@ -20,8 +21,11 @@ import {
   atualizarTaxasEntrega,
   atualizarTempoPreparo,
   atualizarValores,
+  atualizarValoresCongelado,
   cancelarReajuste,
+  definirAvisoReajuste,
   programarValores,
+  removerValoresCongelado,
 } from "../../services/catalogo.js";
 import {
   atualizarEnderecoRetirada,
@@ -107,5 +111,23 @@ export const adminConfigRoutes: FastifyPluginAsyncZod = async (app) => {
     "/valores/programados/:aPartirDe",
     { schema: { params: reajusteParamsSchema, response: { 200: valoresRespostaSchema } } },
     async (request) => cancelarReajuste(request.params.aPartirDe),
+  );
+
+  app.put(
+    "/valores/congelado",
+    { schema: { body: atualizarValoresSchema, response: { 200: valoresRespostaSchema } } },
+    async (request) => atualizarValoresCongelado(request.body),
+  );
+
+  app.delete(
+    "/valores/congelado",
+    { schema: { response: { 200: valoresRespostaSchema } } },
+    async () => removerValoresCongelado(),
+  );
+
+  app.put(
+    "/valores/aviso-reajuste",
+    { schema: { body: avisoReajusteSchema, response: { 200: valoresRespostaSchema } } },
+    async (request) => definirAvisoReajuste(request.body.ativo),
   );
 };

@@ -3,16 +3,18 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Erros } from "@/types/types";
 
 interface ObservacaoProps {
+  /** Número do passo no formulário. */
+  passo: number;
   observacao: string;
   setObservacao: (v: string) => void;
   erros: Erros;
 }
 
-const Observacao = ({ observacao, setObservacao, erros }: ObservacaoProps) => {
+const Observacao = ({ passo, observacao, setObservacao, erros }: ObservacaoProps) => {
   return (
     <section className="section">
       <h2 className="section__title">
-        <span className="section__step">7</span> Observações{" "}
+        <span className="section__step">{passo}</span> Observações{" "}
         <span className="field__optional">(opcional)</span>
       </h2>
       <div className="field">

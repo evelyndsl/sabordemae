@@ -4,6 +4,8 @@ const brl = new Intl.NumberFormat("pt-BR", {
   style: "currency",
   currency: "BRL",
 });
+export const preparoLabels = { FRITO: 'Frito', CONGELADO: 'Congelado' } as const
+
 export const formatPrice = (value: number | string) =>
   brl.format(typeof value === "string" ? parseFloat(value) : value);
 

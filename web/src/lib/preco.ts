@@ -1,4 +1,4 @@
-import type { Cupom, TaxasEntrega, TipoEntrega, Valores } from '@/types/types'
+import type { Cupom, TaxasEntrega, TipoEntrega, TipoPreparo, Valores } from '@/types/types'
 
 // Prévia do preço para o cliente. O valor oficial é sempre calculado pela API ao criar o pedido.
 
@@ -13,6 +13,13 @@ export function valoresNaData(valores: Valores, dia: string): Valores {
     faixas: reajuste.faixas,
     acimaDe: { ...valores.acimaDe, valorPorUnidade: reajuste.valorPorUnidade },
   }
+}
+
+/** Tabela do pedido: o congelado tem a própria; o frito segue o dia (reajuste programado). */
+export function tabelaDoPedido(valores: Valores, preparo: TipoPreparo | null, dia: string): Valores {
+  const c = valores.congelado
+  if (preparo !== 'CONGELADO' || !c) return valoresNaData(valores, dia)
+  return { ...valores, faixas: c.faixas, acimaDe: { ...valores.acimaDe, valorPorUnidade: c.valorPorUnidade } }
 }
 
 export function quantidadeValida(qtd: number, valores: Valores) {
